@@ -1,0 +1,45 @@
+# Fast checks that need no Unreal Engine: runs on every push and pull request.
+# Compiling and packaging happen in build-windows.yml on the self-hosted Windows runner.
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        # Binary assets are not needed for these checks, so LFS objects are not downloaded.
+        with:
+          lfs: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Repository structure, module dependencies and C++ conventions
+        run: python Tools/validate_repo.py
+
+      - name: Unreal Python setup scripts compile
+        run: python -m py_compile Tools/Setup/*.py
+
+      - name: PowerShell scripts parse
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($script in Get-ChildItem -Path Tools -Recurse -Filter *.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errors) | Out-Null
+            foreach ($e in $errors) {
+              Write-Host "::error file=$($script.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }

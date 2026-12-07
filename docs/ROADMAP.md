@@ -1,0 +1,90 @@
+# Roadmap and technical risks
+
+Each phase ends with a working, testable Windows build. A phase is finished only when its
+build has been compiled, launched and checked against its exit criteria. Writing the code is not enough.
+
+## Phase 1: Project foundation (in progress)
+
+| Item | State |
+| --- | --- |
+| UE 5.8 C++ project, four modules, game, editor and server targets | Code written |
+| Git, Git LFS, `.gitignore`, `.gitattributes` | Done |
+| Windows build configuration, packaging script | Written, not run |
+| Third-person character, camera, walk, run, sprint, jump, crouch | Code written |
+| Initial city block: Downtown, 3×3 blocks, a convenience store with interior | Code written |
+| Interaction framework, doors | Code written |
+| Initial HUD and pause menu | Code written |
+| CI: validate (hosted), package and release (self-hosted) | Written. Validate passes locally. The runner is not set up yet |
+| **Compiles and launches** | **Not verified.** Written without access to Unreal Engine |
+
+**Open items to close Phase 1**
+
+1. First compile on Windows with UE 5.8. Fix any API differences (see risk R1).
+2. Run the surface material script. Add the Third Person character content. Commit both through LFS.
+3. Go through the manual test checklist in DEVELOPMENT.md in single player.
+4. Test two players on a listen server and on a dedicated server (source engine). Record the results here.
+5. Register the self-hosted runner. Run *Build Windows* manually.
+6. Tag `v0.1.0` and check that the release zip runs on a clean Windows PC without Unreal Engine.
+
+**Exit criteria:** a downloaded release zip starts, the city appears, and every row of the manual checklist passes.
+
+## Phase 2: Playable city
+
+The first explorable district at full scale: roads and buildings, traffic, pedestrians, a day/night
+cycle, enterable buildings and basic environment interactions.
+
+Key decision up front: move from the runtime-generated district to authored World Partition maps
+(see R3). Traffic and pedestrians need ZoneGraph or Mass, or a lighter custom spline system. Evaluate both
+against the replication budget before choosing.
+
+## Phase 3: Core gameplay
+
+A robbery framework, then convenience store and gas station robberies, inventory, cash and banking,
+the wanted system, police AI and basic vehicle theft. All of it is server-authoritative from the start,
+and the economy has its own module.
+
+## Phase 4: Lifestyle
+
+Buying and owning vehicles, the dealership, a clothing store, character customization,
+buying apartments with interiors, and the garage system.
+
+## Phase 5: Online
+
+The dedicated server fleet, player authentication (EOS), multiplayer synchronization at scale,
+persistent accounts (a PostgreSQL backend behind an ASP.NET Core service, never reached directly by
+game clients), the server-side economy, multiplayer robberies, player interactions, friends and crews.
+
+## Phase 6: Criminal progression
+
+Contraband, the black market, criminal reputation, businesses, advanced robbery locations and smarter police AI.
+
+## Phase 7: Polish
+
+The full main-menu flow from the specification (branding, connecting, authentication, server
+selection, character selection, onboarding), advanced UI, audio, scalability and graphics settings,
+performance, bug fixing, a security review, save and load testing, and release packaging.
+
+## Technical risks
+
+| # | Risk | Impact | Mitigation |
+| --- | --- | --- | --- |
+| R1 | **The Phase 1 code has never been compiled.** Some APIs may differ in UE 5.8: `SetCrouchedHalfHeight`, `UEnhancedInputLocalPlayerSubsystem::HasMappingContext`, `UInputMappingContext::MapKey` and modifier setup, `FSlateRoundedBoxBrush` constructors, `FScale2f` render transforms, the `Mono` typeface in the default engine font | Compile errors at the first build | Fix at the first Windows compile. The failing calls are isolated and each has a direct replacement. CI compile on every tag |
+| R2 | The city is spawned at runtime and marked net-addressable (`bNetStartup`, fixed names), so characters can use it as a movement base. This is a less common pattern than map-placed actors | Clients standing on generated geometry could be corrected or jitter | Test early (Phase 1 item 4). Fall back to a cooked map holding the same geometry |
+| R3 | Runtime generation does not scale to a full city: no World Partition streaming, no HLOD, no artist placement | Memory, draw calls, iteration speed in Phase 2 | Generate the blockout into authored World Partition maps in Phase 2. Keep `FAtlantaCityLayout` as data for the minimap and street names |
+| R4 | The dedicated server needs a source-built engine | Phase 5 server builds, CI time | Keep the runner on a source engine from Phase 5. Launcher engines are fine until then |
+| R5 | One self-hosted runner | Single point of failure. Releases stall if it is down | Document the setup (BUILD.md) so it can be rebuilt. Add a second runner before Phase 5 |
+| R6 | Self-hosted runner security | Code from a pull request could run on our machine | `build-windows.yml` runs only on manual dispatch and tags, never on pull requests. Keep it that way |
+| R7 | Lumen and virtual shadow maps cost too much on mid-range PCs | Frame rate | Scalability presets and a settings menu in Phase 7. Profile each phase's build |
+| R8 | Without a physics asset there is no ragdoll | Death looks stiff (the fallback body tips over) | The Third Person content includes a physics asset. Custom characters in Phase 4 need one |
+| R9 | Git LFS storage and bandwidth quotas on GitHub | Blocked pushes or clones once content grows | Watch usage. Buy data packs or move LFS to a self-hosted server |
+| R10 | Unity-build collisions and shadowing (C4456–C4459 are errors) | Builds that break depending on how files are grouped | `validate_repo.py` checks anonymous-namespace names and shadowing on every push |
+| R11 | Real street names alongside fictional businesses | Legal exposure if real brands creep in | Only original brands and logos (CONTRIBUTING.md). Review signage in PRs |
+| R12 | Online services (EOS, backend) and cheating | Account and economy integrity | Server-authoritative design from Phase 1. Every RPC is validated. Security review in Phase 7 |
+
+## Test log
+
+Record each verification run here: date, build, who ran it, result.
+
+| Date | Build | What | Result |
+| --- | --- | --- | --- |
+| — | — | No compiled build has been run yet | — |

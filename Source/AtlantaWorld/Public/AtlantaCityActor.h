@@ -1,0 +1,83 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "AtlantaSurfaces.h"
+#include "AtlantaCityActor.generated.h"
+
+class UStaticMesh;
+
+/** How a generated piece collides. */
+enum class EAtlantaCollision : uint8
+{
+	/** Visual only. Skipped entirely on dedicated servers. */
+	None,
+	/** Blocks everything, including the camera boom (ground, walls, slabs). */
+	Solid,
+	/** Blocks pawns and traces but not the camera boom, so thin props do not make the camera jump. */
+	Prop
+};
+
+/**
+ * Holds the generated city geometry.
+ *
+ * Every primitive is an instance in an instanced static mesh component, one component per
+ * (shape, surface, collision) combination, so the district renders with a few hundred draw
+ * calls and Lumen, Nanite fallback and shadows see ordinary static meshes.
+ *
+ * The actor is not replicated: every machine generates the same city from the same layout and
+ * seed. It gets a fixed name and its components get deterministic, net-addressable names, so
+ * character movement can still reference them as movement bases across the network.
+ */
+UCLASS(NotPlaceable, Transient)
+class ATLANTAWORLD_API AAtlantaCityActor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AAtlantaCityActor();
+
+	/** Dedicated servers build only what collides: no visual-only pieces, signs or lights. */
+	void SetVisualsEnabled(bool bEnabled) { bVisualsEnabled = bEnabled; }
+	bool AreVisualsEnabled() const { return bVisualsEnabled; }
+
+	/** Axis-aligned box; Center and Size in world cm. */
+	void AddBox(EAtlantaSurface Surface, const FVector& Center, const FVector& Size, EAtlantaCollision Collision = EAtlantaCollision::Solid);
+	void AddRotatedBox(EAtlantaSurface Surface, const FVector& Center, const FVector& Size, const FQuat& Rotation, EAtlantaCollision Collision = EAtlantaCollision::Solid);
+	/** Vertical cylinder standing on BaseCenter. */
+	void AddCylinder(EAtlantaSurface Surface, const FVector& BaseCenter, float Radius, float Height, EAtlantaCollision Collision = EAtlantaCollision::Solid);
+	void AddSphere(EAtlantaSurface Surface, const FVector& Center, float Radius, EAtlantaCollision Collision = EAtlantaCollision::None);
+
+	/** World-space text, centered on Location, readable from the direction Yaw points to (0 = north). */
+	void AddSign(const FString& Text, const FVector& Location, float Yaw, float WorldSize, const FColor& Color);
+	void AddLight(const FVector& Location, float Lumens, const FLinearColor& Color, float AttenuationRadius);
+	/** Invisible wall that only stops pawns (keeps players inside the playable area). */
+	void AddPawnBlocker(const FVector& Center, const FVector& Size);
+
+	/** Creates the instanced components for everything added so far. Call once, after building. */
+	void FinishBuild();
+
+	int32 GetInstanceCount() const { return TotalInstances; }
+
+private:
+	void AddInstance(uint32 Key, const FTransform& InstanceTransform);
+	bool ShouldSkip(EAtlantaCollision Collision) const { return !bVisualsEnabled && Collision == EAtlantaCollision::None; }
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CubeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CylinderMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> SphereMesh;
+
+	/** Instances waiting for FinishBuild, keyed by shape | surface << 8 | collision << 16. */
+	TMap<uint32, TArray<FTransform>> PendingInstances;
+
+	bool bVisualsEnabled = true;
+	int32 TotalInstances = 0;
+	int32 SignCount = 0;
+	int32 LightCount = 0;
+	int32 BlockerCount = 0;
+};

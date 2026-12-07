@@ -1,0 +1,130 @@
+#include "AtlantaCitySubsystem.h"
+
+#include "AtlantaCityActor.h"
+#include "AtlantaCitySettings.h"
+#include "AtlantaSkyRig.h"
+#include "AtlantaWorldLog.h"
+#include "Builders/AtlantaCityBuilder.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/PackageName.h"
+
+UAtlantaCitySubsystem* UAtlantaCitySubsystem::Get(const UObject* WorldContextObject)
+{
+	const UWorld* ContextWorld = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	return ContextWorld ? ContextWorld->GetSubsystem<UAtlantaCitySubsystem>() : nullptr;
+}
+
+bool UAtlantaCitySubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UAtlantaCitySubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+
+	// Servers normally built the city already in AAtlantaGameMode::InitGame; clients build it here.
+	EnsureCityBuilt();
+}
+
+bool UAtlantaCitySubsystem::IsGeneratedCityMap() const
+{
+	const UWorld* MyWorld = GetWorld();
+	if (!MyWorld)
+	{
+		return false;
+	}
+
+	// PIE worlds live in packages like /Engine/Maps/UEDPIE_0_Entry.
+	const FString MapPackage = UWorld::RemovePIEPrefix(MyWorld->GetPackage()->GetName());
+	for (const FString& ConfiguredMap : GetDefault<UAtlantaCitySettings>()->GeneratedCityMaps)
+	{
+		if (FPackageName::ObjectPathToPackageName(ConfiguredMap).Equals(MapPackage, ESearchCase::IgnoreCase))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UAtlantaCitySubsystem::EnsureCityBuilt()
+{
+	UWorld* MyWorld = GetWorld();
+	if (bCityBuilt || !MyWorld || !IsGeneratedCityMap())
+	{
+		return;
+	}
+	bCityBuilt = true;
+
+	const double StartSeconds = FPlatformTime::Seconds();
+	const ENetMode WorldNetMode = MyWorld->GetNetMode();
+	const bool bDedicatedServer = WorldNetMode == NM_DedicatedServer;
+	const bool bHasAuthority = WorldNetMode != NM_Client;
+
+	CityLayout = FAtlantaCityLayout::MakeDowntown();
+
+	// Same name on every machine, and flagged as a startup actor, so the city and its
+	// net-addressable components resolve by path name over the network (movement bases).
+	FActorSpawnParameters CityParams;
+	CityParams.Name = TEXT("AtlantaCity");
+	CityParams.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Required_ErrorAndReturnNull;
+	CityParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	CityActor = MyWorld->SpawnActor<AAtlantaCityActor>(AAtlantaCityActor::StaticClass(), FTransform::Identity, CityParams);
+	if (!CityActor)
+	{
+		UE_LOG(LogAtlantaWorld, Error, TEXT("Could not spawn the city actor; no city was generated."));
+		return;
+	}
+	CityActor->bNetStartup = true;
+	CityActor->SetVisualsEnabled(!bDedicatedServer);
+
+	FAtlantaCityBuilder Builder(*MyWorld, *CityActor, CityLayout, bHasAuthority);
+	Builder.Build();
+	MinimapData = Builder.GetMinimapData();
+	CityActor->FinishBuild();
+
+	if (bHasAuthority)
+	{
+		SpawnPlayerStarts(*MyWorld);
+	}
+	if (!bDedicatedServer)
+	{
+		SpawnSkyRig(*MyWorld);
+	}
+
+	UE_LOG(LogAtlantaWorld, Log, TEXT("Generated district '%s' (%s) in %.1f ms"),
+		*CityLayout.DistrictName,
+		bDedicatedServer ? TEXT("dedicated server") : (bHasAuthority ? TEXT("authority") : TEXT("client")),
+		(FPlatformTime::Seconds() - StartSeconds) * 1000.0);
+}
+
+FAtlantaLocationInfo UAtlantaCitySubsystem::DescribeLocation(const FVector& WorldLocation) const
+{
+	return bCityBuilt ? CityLayout.DescribeLocation(WorldLocation) : FAtlantaLocationInfo();
+}
+
+void UAtlantaCitySubsystem::SpawnPlayerStarts(UWorld& TargetWorld) const
+{
+	FActorSpawnParameters StartParams;
+	StartParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	for (const FTransform& SpawnPoint : CityLayout.SpawnPoints)
+	{
+		TargetWorld.SpawnActor<APlayerStart>(APlayerStart::StaticClass(), SpawnPoint, StartParams);
+	}
+}
+
+void UAtlantaCitySubsystem::SpawnSkyRig(UWorld& TargetWorld)
+{
+	FActorSpawnParameters RigParams;
+	RigParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	SkyRig = TargetWorld.SpawnActor<AAtlantaSkyRig>(AAtlantaSkyRig::StaticClass(), FTransform::Identity, RigParams);
+	if (SkyRig)
+	{
+		SkyRig->SetSunRotation(GetDefault<UAtlantaCitySettings>()->SunRotation);
+	}
+}
