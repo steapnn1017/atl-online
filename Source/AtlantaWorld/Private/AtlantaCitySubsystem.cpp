@@ -3,6 +3,7 @@
 #include "AtlantaCityActor.h"
 #include "AtlantaCitySettings.h"
 #include "AtlantaSkyRig.h"
+#include "AtlantaWorldClock.h"
 #include "AtlantaWorldLog.h"
 #include "Builders/AtlantaCityBuilder.h"
 #include "Engine/Engine.h"
@@ -89,6 +90,7 @@ void UAtlantaCitySubsystem::EnsureCityBuilt()
 	if (bHasAuthority)
 	{
 		SpawnPlayerStarts(*MyWorld);
+		SpawnClock(*MyWorld);
 	}
 	if (!bDedicatedServer)
 	{
@@ -123,8 +125,42 @@ void UAtlantaCitySubsystem::SpawnSkyRig(UWorld& TargetWorld)
 	RigParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	SkyRig = TargetWorld.SpawnActor<AAtlantaSkyRig>(AAtlantaSkyRig::StaticClass(), FTransform::Identity, RigParams);
-	if (SkyRig)
+}
+
+void UAtlantaCitySubsystem::SpawnClock(UWorld& TargetWorld)
+{
+	FActorSpawnParameters ClockParams;
+	ClockParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	// Registers itself in BeginPlay, like the replicated copies on clients.
+	if (!TargetWorld.SpawnActor<AAtlantaWorldClock>(AAtlantaWorldClock::StaticClass(), FTransform::Identity, ClockParams))
 	{
-		SkyRig->SetSunRotation(GetDefault<UAtlantaCitySettings>()->SunRotation);
+		UE_LOG(LogAtlantaWorld, Error, TEXT("Could not spawn the world clock; time of day stays at the configured start."));
+	}
+}
+
+void UAtlantaCitySubsystem::RegisterClock(AAtlantaWorldClock* InClock)
+{
+	Clock = InClock;
+}
+
+float UAtlantaCitySubsystem::GetTimeOfDay() const
+{
+	if (const AAtlantaWorldClock* ActiveClock = Clock.Get())
+	{
+		return ActiveClock->GetTimeOfDay();
+	}
+
+	const UAtlantaCitySettings* Settings = GetDefault<UAtlantaCitySettings>();
+	return AAtlantaWorldClock::EvaluateTimeOfDay(Settings->StartTimeOfDay, 0.0, Settings->DayLengthMinutes * 60.f,
+		AAtlantaWorldClock::GetServerTime(GetWorld()));
+}
+
+void UAtlantaCitySubsystem::SetTimeOfDay(float Hours)
+{
+	AAtlantaWorldClock* ActiveClock = Clock.Get();
+	if (ActiveClock && ActiveClock->HasAuthority())
+	{
+		ActiveClock->SetTimeOfDay(Hours);
 	}
 }

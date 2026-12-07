@@ -33,6 +33,9 @@ private:
 
 	FText StreetText;
 	FText DistrictText;
+	FText ClockText;
+	/** Minute of the day shown by ClockText; -1 until the first read. */
+	int32 ClockMinute = -1;
 	FText GaitText;
 	FText PromptText;
 	FText RespawnText;

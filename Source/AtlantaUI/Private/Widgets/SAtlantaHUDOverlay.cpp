@@ -158,12 +158,31 @@ void SAtlantaHUDOverlay::Construct(const FArguments& InArgs)
 				.AutoHeight()
 				.Padding(0.f, 2.f, 0.f, 10.f)
 				[
-					SNew(STextBlock)
-					.Text_Lambda([this] { return DistrictText; })
-					.Font(AtlantaHUDStyle::LabelFont())
-					.ColorAndOpacity(AtlantaHUDStyle::Muted)
-					.ShadowOffset(FVector2D(0.0, 1.0))
-					.ShadowColorAndOpacity(AtlantaHUDStyle::Ink.CopyWithNewOpacity(0.6f))
+					// District on the left, the time of day on the right edge of the minimap column.
+					// Mono digits keep the clock from shifting as the minutes change.
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot()
+					.FillWidth(1.f)
+					.VAlign(VAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return DistrictText; })
+						.Font(AtlantaHUDStyle::LabelFont())
+						.ColorAndOpacity(AtlantaHUDStyle::Muted)
+						.ShadowOffset(FVector2D(0.0, 1.0))
+						.ShadowColorAndOpacity(AtlantaHUDStyle::Ink.CopyWithNewOpacity(0.6f))
+					]
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return ClockText; })
+						.Font(AtlantaHUDStyle::Font("Mono", 12.f))
+						.ColorAndOpacity(AtlantaHUDStyle::Bone)
+						.ShadowOffset(FVector2D(0.0, 1.0))
+						.ShadowColorAndOpacity(AtlantaHUDStyle::Ink.CopyWithNewOpacity(0.6f))
+					]
 				]
 				+ SVerticalBox::Slot()
 				.AutoHeight()
@@ -299,6 +318,14 @@ void SAtlantaHUDOverlay::ReadGameState()
 			const FAtlantaLocationInfo Location = City->DescribeLocation(PlayerCharacter->GetActorLocation());
 			StreetText = Location.Street;
 			DistrictText = Location.District;
+		}
+
+		// Rebuild the text only when the displayed minute changes.
+		const int32 MinuteOfDay = FMath::Clamp(FMath::FloorToInt(City->GetTimeOfDay() * 60.f), 0, 24 * 60 - 1);
+		if (MinuteOfDay != ClockMinute)
+		{
+			ClockMinute = MinuteOfDay;
+			ClockText = FText::FromString(FString::Printf(TEXT("%02d:%02d"), MinuteOfDay / 60, MinuteOfDay % 60));
 		}
 	}
 

@@ -63,7 +63,8 @@ private:
 	void BuildCrosswalk(const FVector2D& Center, const FVector2D& RoadDirection);
 	void BuildTrafficSignals();
 	void BuildSignalPole(const FVector2D& Base, const FVector2D& ArmToNS, const FVector2D& ArmToEW);
-	void BuildSignalHead(const FVector& Mount, const FVector2D& Facing, bool bGreen);
+	/** bNorthSouth: the head controls traffic on the north-south street (its lamps follow that signal group). */
+	void BuildSignalHead(const FVector& Mount, const FVector2D& Facing, bool bNorthSouth);
 	void BuildStreetNameSigns();
 	void BuildStreetNameBlade(const FVector& Center, const FVector2D& Along, const FString& StreetName);
 	void BuildStreetFurniture(const FAtlantaBlockPlan& Block, FRandomStream& Rng);
@@ -106,6 +107,12 @@ private:
 	/** Horizontal ribbon windows on all four facades, one band per floor. */
 	void AddWindowBands(const FBox2D& Rect, double ZMin, double ZMax, double FloorHeight, double BandHeight, EAtlantaSurface Surface);
 	double GroundZ() const { return Layout.CurbHeight; }
+	/**
+	 * WindowLit for about a third of windows (they glow at night), WindowDark for the rest.
+	 * Chosen by hashing the window's position, not by a random stream, so adding lit windows
+	 * never shifts any other random choice in the city.
+	 */
+	static EAtlantaSurface WindowSurfaceAt(const FVector& WindowCenter);
 	static float YawOf(const FVector2D& Direction);
 
 	UWorld& World;

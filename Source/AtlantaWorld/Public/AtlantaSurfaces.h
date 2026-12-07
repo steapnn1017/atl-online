@@ -68,6 +68,47 @@ enum class EAtlantaSurface : uint8
 	SkylineStone,
 	BodyBone,
 
+	// Lamps that change at runtime. Signal heads are grouped by the street direction they control,
+	// so one material per group switches every intersection at once.
+	TrafficAmber,
+	SignalNorthSouthRed,
+	SignalNorthSouthAmber,
+	SignalNorthSouthGreen,
+	SignalEastWestRed,
+	SignalEastWestAmber,
+	SignalEastWestGreen,
+	WindowLit,
+	LampHead,
+	NeonSign,
+
+	// Diner and light switches.
+	TileLight,
+	TileDark,
+	DinerChrome,
+	BoothVinyl,
+	SwitchPlate,
+
+	// Traffic.
+	CarPaintRed,
+	CarPaintBlue,
+	CarPaintSilver,
+	CarPaintBlack,
+	CarPaintWhite,
+	CarPaintGreen,
+	CarPaintCab,
+	CarGlass,
+	Tire,
+	Headlight,
+	Taillight,
+
+	// Pedestrian clothing for the primitive body.
+	ClothNavy,
+	ClothOlive,
+	ClothRust,
+	ClothCharcoal,
+	ClothDenim,
+	ClothCream,
+
 	Count
 };
 
@@ -82,6 +123,11 @@ struct FAtlantaSurfaceLook
 	bool bCastShadow = true;
 	/** Instances further than this (cm) are culled; 0 = never. Used for small clutter. */
 	float CullDistance = 0.f;
+	/** Colour and extra emission at full night (lamps, lit windows). Unused when NightEmissive is 0. */
+	FLinearColor NightColor = FLinearColor::Black;
+	float NightEmissive = 0.f;
+
+	bool ReactsToNight() const { return NightEmissive > 0.f; }
 };
 
 namespace AtlantaSurfaces
@@ -97,4 +143,10 @@ namespace AtlantaSurfaces
 
 	/** Creates a dynamic instance of BaseMaterial configured for Surface. */
 	ATLANTAWORLD_API UMaterialInstanceDynamic* CreateMaterial(UMaterialInterface* BaseMaterial, UObject* Outer, EAtlantaSurface Surface);
+
+	/** Blends a night-reactive surface between its day look and its night look (0 = day, 1 = night). */
+	ATLANTAWORLD_API void ApplyNight(UMaterialInstanceDynamic* Material, EAtlantaSurface Surface, float NightAmount);
+
+	/** Shows a lamp lit (OnSurface's look) or dark (OffSurface's look), e.g. one colour of a signal head. */
+	ATLANTAWORLD_API void ApplyLamp(UMaterialInstanceDynamic* Material, EAtlantaSurface OnSurface, EAtlantaSurface OffSurface, bool bLit);
 }

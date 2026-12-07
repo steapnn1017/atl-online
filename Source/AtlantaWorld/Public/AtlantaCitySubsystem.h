@@ -7,6 +7,7 @@
 
 class AAtlantaCityActor;
 class AAtlantaSkyRig;
+class AAtlantaWorldClock;
 
 /**
  * Generates the playable district at runtime on the maps listed in UAtlantaCitySettings.
@@ -38,12 +39,25 @@ public:
 	/** Street and district for the HUD; empty when no city was generated. */
 	FAtlantaLocationInfo DescribeLocation(const FVector& WorldLocation) const;
 
+	/**
+	 * Time of day in hours [0, 24). Before the replicated clock reaches a client this evaluates
+	 * the configured start time and day length, which is what the server's clock starts from.
+	 */
+	float GetTimeOfDay() const;
+
+	/** Server: changes the time of day for everyone (development command, later gameplay). */
+	void SetTimeOfDay(float Hours);
+
+	/** Called by the clock actor when it begins play, on the server and on every client. */
+	void RegisterClock(AAtlantaWorldClock* InClock);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
 	void SpawnPlayerStarts(UWorld& TargetWorld) const;
 	void SpawnSkyRig(UWorld& TargetWorld);
+	void SpawnClock(UWorld& TargetWorld);
 
 	FAtlantaCityLayout CityLayout;
 	FAtlantaMinimapData MinimapData;
@@ -54,4 +68,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AAtlantaSkyRig> SkyRig;
+
+	/** Replicated actor; weak because the network layer owns its lifetime on clients. */
+	TWeakObjectPtr<AAtlantaWorldClock> Clock;
 };

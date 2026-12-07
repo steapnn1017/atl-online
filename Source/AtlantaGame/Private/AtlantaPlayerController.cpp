@@ -1,11 +1,13 @@
 #include "AtlantaPlayerController.h"
 
+#include "AtlantaCitySubsystem.h"
 #include "AtlantaGameLog.h"
 #include "Character/AtlantaCharacter.h"
 #include "Character/AtlantaHealthComponent.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 #include "Input/AtlantaInputSubsystem.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -88,6 +90,38 @@ void AAtlantaPlayerController::ServerHurtSelf_Implementation(float Amount)
 	if (AAtlantaCharacter* AtlantaCharacter = GetPawn<AAtlantaCharacter>())
 	{
 		AtlantaCharacter->GetHealthComponent()->ApplyDamage(FMath::Min(Amount, 1000.f), nullptr);
+	}
+#endif
+}
+
+void AAtlantaPlayerController::AtlantaSetTime(float Hours)
+{
+#if UE_BUILD_SHIPPING
+	(void)Hours;
+#else
+	ServerSetTime(Hours);
+#endif
+}
+
+void AAtlantaPlayerController::ServerSetTime_Implementation(float Hours)
+{
+#if UE_BUILD_SHIPPING
+	(void)Hours;
+#else
+	// AllowCheats is non-const in the engine API.
+	AGameModeBase* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode() : nullptr;
+	if (!GameMode || !GameMode->AllowCheats(this))
+	{
+		UE_LOG(LogAtlantaGame, Warning, TEXT("%s asked to set the time of day; cheats are not allowed on this server."), *GetNameSafe(this));
+		return;
+	}
+	if (!FMath::IsFinite(Hours) || Hours < 0.f || Hours > 24.f)
+	{
+		return;
+	}
+	if (UAtlantaCitySubsystem* CitySubsystem = UAtlantaCitySubsystem::Get(this))
+	{
+		CitySubsystem->SetTimeOfDay(Hours);
 	}
 #endif
 }

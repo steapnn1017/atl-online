@@ -148,8 +148,8 @@ void FAtlantaCityBuilder::BuildCrosswalk(const FVector2D& Center, const FVector2
 void FAtlantaCityBuilder::BuildTrafficSignals()
 {
 	// Two poles per intersection on opposite corners (NE and SW). Each carries an arm over the
-	// north-south street and one over the east-west street, with far-side signal heads.
-	// Static state until the traffic system exists: north-south green, east-west red.
+	// north-south street and one over the east-west street, with far-side signal heads. The lamps
+	// are lit by AAtlantaCityActor from the shared signal plan (AtlantaSignals).
 	const double CornerOffset = Layout.RoadWidth * 0.5 + SignalPoleInset;
 	for (int32 NSIndex = 0; NSIndex <= Layout.Cols; ++NSIndex)
 	{
@@ -191,16 +191,18 @@ void FAtlantaCityBuilder::BuildSignalPole(const FVector2D& Base, const FVector2D
 	BuildSignalHead(MountPoint(ArmToEW, SignalPoleInset + HalfRoad + 525.0), ArmToNS, false);
 }
 
-void FAtlantaCityBuilder::BuildSignalHead(const FVector& Mount, const FVector2D& Facing, bool bGreen)
+void FAtlantaCityBuilder::BuildSignalHead(const FVector& Mount, const FVector2D& Facing, bool bNorthSouth)
 {
-	// Housing hangs under the arm; three lamps on the face, only the lit one is emissive.
+	// Housing hangs under the arm; three lamps on the face. Each lamp uses its group's surface,
+	// so switching one material lights that colour on every head of the group.
 	const FVector Housing = Mount - FVector(0.0, 0.0, 57.0);
 	City.AddBox(EAtlantaSurface::MetalDark, Housing, FVector(36.0, 36.0, 100.0), EAtlantaCollision::None);
 
+	using S = EAtlantaSurface;
 	const FVector Face = Housing + FVector(Facing * 19.0, 0.0);
-	City.AddSphere(bGreen ? EAtlantaSurface::TrafficRedOff : EAtlantaSurface::TrafficRed, Face + FVector(0.0, 0.0, 30.0), 11.f);
-	City.AddSphere(EAtlantaSurface::TrafficAmberOff, Face, 11.f);
-	City.AddSphere(bGreen ? EAtlantaSurface::TrafficGreen : EAtlantaSurface::TrafficGreenOff, Face - FVector(0.0, 0.0, 30.0), 11.f);
+	City.AddSphere(bNorthSouth ? S::SignalNorthSouthRed : S::SignalEastWestRed, Face + FVector(0.0, 0.0, 30.0), 11.f);
+	City.AddSphere(bNorthSouth ? S::SignalNorthSouthAmber : S::SignalEastWestAmber, Face, 11.f);
+	City.AddSphere(bNorthSouth ? S::SignalNorthSouthGreen : S::SignalEastWestGreen, Face - FVector(0.0, 0.0, 30.0), 11.f);
 }
 
 void FAtlantaCityBuilder::BuildStreetNameSigns()
@@ -331,8 +333,11 @@ void FAtlantaCityBuilder::BuildStreetLamp(const FVector& Base, const FVector2D& 
 		FVector(bArmAlongX ? ArmLength : 8.0, bArmAlongX ? 8.0 : ArmLength, 8.0), EAtlantaCollision::None);
 
 	const FVector2D HeadCenter = Base2D + ArmDirection * ArmLength;
-	City.AddBox(EAtlantaSurface::MetalLight, FVector(HeadCenter, Base.Z + PoleHeight - 22.0),
-		FVector(bArmAlongX ? 60.0 : 28.0, bArmAlongX ? 28.0 : 60.0, 14.0), EAtlantaCollision::None);
+	City.AddBox(EAtlantaSurface::MetalDark, FVector(HeadCenter, Base.Z + PoleHeight - 18.0),
+		FVector(bArmAlongX ? 62.0 : 30.0, bArmAlongX ? 30.0 : 62.0, 8.0), EAtlantaCollision::None);
+	City.AddBox(EAtlantaSurface::LampHead, FVector(HeadCenter, Base.Z + PoleHeight - 25.0),
+		FVector(bArmAlongX ? 56.0 : 24.0, bArmAlongX ? 24.0 : 56.0, 6.0), EAtlantaCollision::None);
+	City.AddStreetLight(FVector(HeadCenter, Base.Z + PoleHeight - 35.0), 6000.f, FLinearColor(1.f, 0.86f, 0.68f), 1800.f);
 }
 
 void FAtlantaCityBuilder::BuildTree(const FVector& Base, float Scale, FRandomStream& Rng)

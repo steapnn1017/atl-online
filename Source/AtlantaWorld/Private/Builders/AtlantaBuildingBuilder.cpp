@@ -457,7 +457,8 @@ void FAtlantaCityBuilder::BuildBrickBuilding(const FBox2D& Rect, float Height, b
 			for (int32 Column = 0; Column < Columns; ++Column)
 			{
 				const double WindowCenter = FirstWindow + Column * WindowPitch;
-				AddFacadeBox(EAtlantaSurface::WindowDark, Facade, WindowCenter - WindowWidth * 0.5, WindowWidth, 0.0, 3.0, FloorZ, FloorZ + WindowHeight);
+				const FVector WindowWorld(Facade.Start + Facade.Along * WindowCenter, FloorZ);
+				AddFacadeBox(WindowSurfaceAt(WindowWorld), Facade, WindowCenter - WindowWidth * 0.5, WindowWidth, 0.0, 3.0, FloorZ, FloorZ + WindowHeight);
 				if (Facade.bFacesStreet)
 				{
 					AddFacadeBox(Trim, Facade, WindowCenter - WindowWidth * 0.5 - 10.0, WindowWidth + 20.0, 0.0, 7.0, FloorZ - 10.0, FloorZ);

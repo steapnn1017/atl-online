@@ -33,12 +33,23 @@ public:
 	UFUNCTION(Exec)
 	void AtlantaHurtSelf(float Amount = 25.f);
 
+	/**
+	 * Development builds only: sets the time of day for everyone, e.g. AtlantaSetTime 21.5.
+	 * The server accepts it only where the game mode allows cheats (standalone and the editor),
+	 * so a client cannot change the time on a dedicated server.
+	 */
+	UFUNCTION(Exec)
+	void AtlantaSetTime(float Hours = 12.f);
+
 protected:
 	virtual void SetupInputComponent() override;
 
 private:
 	UFUNCTION(Server, Reliable)
 	void ServerHurtSelf(float Amount);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetTime(float Hours);
 
 	bool bMenuOpen = false;
 };

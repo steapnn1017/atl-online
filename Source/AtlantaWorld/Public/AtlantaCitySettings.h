@@ -31,7 +31,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Generation")
 	TSoftObjectPtr<UMaterialInterface> SurfaceMaterial;
 
-	/** Sun direction. Fixed late afternoon until the day/night cycle exists. */
-	UPROPERTY(Config, EditAnywhere, Category = "Lighting")
-	FRotator SunRotation;
+	/** Time of day (hours) when a server starts. Late afternoon, so the first session sees dusk. */
+	UPROPERTY(Config, EditAnywhere, Category = "Time", meta = (ClampMin = "0.0", ClampMax = "24.0"))
+	float StartTimeOfDay;
+
+	/** Real minutes one in-game day lasts. */
+	UPROPERTY(Config, EditAnywhere, Category = "Time", meta = (ClampMin = "1.0"))
+	float DayLengthMinutes;
 };

@@ -3,8 +3,11 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "AtlantaSurfaces.h"
+#include "AtlantaWorldClock.h"
 #include "AtlantaCityActor.generated.h"
 
+class UMaterialInstanceDynamic;
+class USpotLightComponent;
 class UStaticMesh;
 
 /** How a generated piece collides. */
@@ -28,6 +31,10 @@ enum class EAtlantaCollision : uint8
  * The actor is not replicated: every machine generates the same city from the same layout and
  * seed. It gets a fixed name and its components get deterministic, net-addressable names, so
  * character movement can still reference them as movement bases across the network.
+ *
+ * Where visuals are built it also keeps the city's lighting in step with the world clock: it
+ * switches the signal lamp materials through the signal plan and blends lamps and lit windows
+ * between day and night.
  */
 UCLASS(NotPlaceable, Transient)
 class ATLANTAWORLD_API AAtlantaCityActor : public AActor
@@ -36,6 +43,8 @@ class ATLANTAWORLD_API AAtlantaCityActor : public AActor
 
 public:
 	AAtlantaCityActor();
+
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** Dedicated servers build only what collides: no visual-only pieces, signs or lights. */
 	void SetVisualsEnabled(bool bEnabled) { bVisualsEnabled = bEnabled; }
@@ -51,6 +60,8 @@ public:
 	/** World-space text, centered on Location, readable from the direction Yaw points to (0 = north). */
 	void AddSign(const FString& Text, const FVector& Location, float Yaw, float WorldSize, const FColor& Color);
 	void AddLight(const FVector& Location, float Lumens, const FLinearColor& Color, float AttenuationRadius);
+	/** Downward spot light under a street lamp head. Dark by day, fades in at dusk. */
+	void AddStreetLight(const FVector& Location, float Lumens, const FLinearColor& Color, float AttenuationRadius);
 	/** Invisible wall that only stops pawns (keeps players inside the playable area). */
 	void AddPawnBlocker(const FVector& Center, const FVector& Size);
 
@@ -62,6 +73,9 @@ public:
 private:
 	void AddInstance(uint32 Key, const FTransform& InstanceTransform);
 	bool ShouldSkip(EAtlantaCollision Collision) const { return !bVisualsEnabled && Collision == EAtlantaCollision::None; }
+	UMaterialInstanceDynamic* GetSurfaceMaterial(EAtlantaSurface Surface) const;
+	void ApplyNightAmount(float NightAmount);
+	void ApplySignalPhase(EAtlantaSignalPhase Phase);
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CubeMesh;
@@ -71,6 +85,20 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> SphereMesh;
+
+	/** One material per surface, indexed by EAtlantaSurface; null for surfaces the city does not use. */
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> SurfaceMaterials;
+
+	UPROPERTY()
+	TArray<TObjectPtr<USpotLightComponent>> StreetLights;
+
+	/** Full-night brightness of each street light, parallel to StreetLights. */
+	TArray<float> StreetLightLumens;
+
+	/** Last applied values, so materials and lights are only touched when something changes. */
+	float AppliedNightAmount = -1.f;
+	int32 AppliedSignalPhase = -1;
 
 	/** Instances waiting for FinishBuild, keyed by shape | surface << 8 | collision << 16. */
 	TMap<uint32, TArray<FTransform>> PendingInstances;

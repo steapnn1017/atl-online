@@ -11,9 +11,10 @@ class USkyAtmosphereComponent;
 class USkyLightComponent;
 
 /**
- * Outdoor lighting for generated maps: sun, physical sky, real-time sky light, height fog and a
- * light post-process. Spawned locally on clients and listen servers (never on a dedicated server).
- * A later phase replaces the fixed sun with the day/night cycle.
+ * Outdoor lighting for generated maps: sun, moon, physical sky, real-time sky light, height fog
+ * and a light post-process. Spawned locally on clients and listen servers (never on a dedicated
+ * server). It follows the world clock (UAtlantaCitySubsystem::GetTimeOfDay): the sun crosses the
+ * sky from east to west and the moon takes over after dusk.
  */
 UCLASS(NotPlaceable, Transient)
 class ATLANTAWORLD_API AAtlantaSkyRig : public AActor
@@ -23,11 +24,17 @@ class ATLANTAWORLD_API AAtlantaSkyRig : public AActor
 public:
 	AAtlantaSkyRig();
 
-	void SetSunRotation(const FRotator& NewRotation);
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	void ApplyTimeOfDay(float Hours);
+
 	UPROPERTY(VisibleAnywhere, Category = "Lighting")
 	TObjectPtr<UDirectionalLightComponent> Sun;
+
+	UPROPERTY(VisibleAnywhere, Category = "Lighting")
+	TObjectPtr<UDirectionalLightComponent> Moon;
 
 	UPROPERTY(VisibleAnywhere, Category = "Lighting")
 	TObjectPtr<USkyAtmosphereComponent> Atmosphere;

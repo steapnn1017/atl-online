@@ -9,5 +9,6 @@ UAtlantaCitySettings::UAtlantaCitySettings()
 
 	GeneratedCityMaps.Add(TEXT("/Engine/Maps/Entry"));
 	SurfaceMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Atlanta/Materials/M_AtlantaSurface.M_AtlantaSurface")));
-	SunRotation = FRotator(-32.f, 128.f, 0.f);
+	StartTimeOfDay = 17.5f;
+	DayLengthMinutes = 48.f;
 }

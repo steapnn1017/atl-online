@@ -1,10 +1,12 @@
 #include "AtlantaCityActor.h"
 
+#include "AtlantaCitySubsystem.h"
 #include "AtlantaWorldLog.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
@@ -31,7 +33,11 @@ namespace
 
 AAtlantaCityActor::AAtlantaCityActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Ticks only where visuals exist (enabled in FinishBuild), ten times a second is plenty for
+	// lamps and a clock measured in game minutes.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickInterval = 0.1f;
 	bReplicates = false;
 	SetCanBeDamaged(false);
 
@@ -130,6 +136,32 @@ void AAtlantaCityActor::AddLight(const FVector& Location, float Lumens, const FL
 	++LightCount;
 }
 
+void AAtlantaCityActor::AddStreetLight(const FVector& Location, float Lumens, const FLinearColor& Color, float AttenuationRadius)
+{
+	if (!bVisualsEnabled)
+	{
+		return;
+	}
+
+	USpotLightComponent* Lamp = NewObject<USpotLightComponent>(this);
+	Lamp->SetMobility(EComponentMobility::Movable);
+	Lamp->SetupAttachment(RootComponent);
+	Lamp->SetRelativeLocationAndRotation(Location, FRotator(-90.f, 0.f, 0.f));
+	Lamp->SetIntensityUnits(ELightUnits::Lumens);
+	Lamp->SetIntensity(0.f);
+	Lamp->SetLightColor(Color);
+	Lamp->SetAttenuationRadius(AttenuationRadius);
+	Lamp->SetInnerConeAngle(35.f);
+	Lamp->SetOuterConeAngle(70.f);
+	Lamp->SetCastShadows(false);
+	Lamp->SetVisibility(false);
+	Lamp->RegisterComponent();
+
+	StreetLights.Add(Lamp);
+	StreetLightLumens.Add(Lumens);
+	++LightCount;
+}
+
 void AAtlantaCityActor::AddPawnBlocker(const FVector& Center, const FVector& Size)
 {
 	const FName BlockerName(*FString::Printf(TEXT("PawnBlocker_%d"), BlockerCount++));
@@ -150,7 +182,7 @@ void AAtlantaCityActor::AddPawnBlocker(const FVector& Center, const FVector& Siz
 void AAtlantaCityActor::FinishBuild()
 {
 	UMaterialInterface* BaseMaterial = bVisualsEnabled ? AtlantaSurfaces::LoadBaseMaterial() : nullptr;
-	TMap<uint8, UMaterialInstanceDynamic*> MaterialsBySurface;
+	SurfaceMaterials.SetNum(static_cast<int32>(EAtlantaSurface::Count));
 
 	// Sorted keys: component creation order and names never depend on map iteration order,
 	// which keeps component names identical on every machine.
@@ -207,12 +239,12 @@ void AAtlantaCityActor::FinishBuild()
 
 		if (BaseMaterial)
 		{
-			UMaterialInstanceDynamic*& SurfaceInstance = MaterialsBySurface.FindOrAdd(static_cast<uint8>(Surface));
+			TObjectPtr<UMaterialInstanceDynamic>& SurfaceInstance = SurfaceMaterials[static_cast<int32>(Surface)];
 			if (!SurfaceInstance)
 			{
 				SurfaceInstance = AtlantaSurfaces::CreateMaterial(BaseMaterial, this, Surface);
 			}
-			Instances->SetMaterial(0, SurfaceInstance);
+			Instances->SetMaterial(0, SurfaceInstance.Get());
 		}
 
 		// Instances are added before registration so render and physics state are built once.
@@ -228,4 +260,80 @@ void AAtlantaCityActor::FinishBuild()
 	UE_LOG(LogAtlantaWorld, Log, TEXT("City geometry: %d instances in %d components, %d signs, %d lights, %d blockers (%s)"),
 		TotalInstances, ComponentCount, SignCount, LightCount, BlockerCount,
 		bVisualsEnabled ? TEXT("full") : TEXT("collision only"));
+
+	if (bVisualsEnabled)
+	{
+		SetActorTickEnabled(true);
+	}
+}
+
+void AAtlantaCityActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const UAtlantaCitySubsystem* CitySubsystem = UAtlantaCitySubsystem::Get(this);
+	if (!CitySubsystem)
+	{
+		return;
+	}
+
+	ApplyNightAmount(AtlantaSky::GetNightAmount(CitySubsystem->GetTimeOfDay()));
+	ApplySignalPhase(AtlantaSignals::Evaluate(AAtlantaWorldClock::GetServerTime(GetWorld())).Phase);
+}
+
+UMaterialInstanceDynamic* AAtlantaCityActor::GetSurfaceMaterial(EAtlantaSurface Surface) const
+{
+	const int32 Index = static_cast<int32>(Surface);
+	return SurfaceMaterials.IsValidIndex(Index) ? SurfaceMaterials[Index].Get() : nullptr;
+}
+
+void AAtlantaCityActor::ApplyNightAmount(float NightAmount)
+{
+	if (AppliedNightAmount >= 0.f && FMath::Abs(NightAmount - AppliedNightAmount) < 0.005f)
+	{
+		return;
+	}
+	AppliedNightAmount = NightAmount;
+
+	for (int32 SurfaceIndex = 0; SurfaceIndex < SurfaceMaterials.Num(); ++SurfaceIndex)
+	{
+		const EAtlantaSurface Surface = static_cast<EAtlantaSurface>(SurfaceIndex);
+		if (SurfaceMaterials[SurfaceIndex] && AtlantaSurfaces::GetLook(Surface).ReactsToNight())
+		{
+			AtlantaSurfaces::ApplyNight(SurfaceMaterials[SurfaceIndex].Get(), Surface, NightAmount);
+		}
+	}
+
+	const bool bLampsOn = NightAmount > 0.02f;
+	for (int32 LightIndex = 0; LightIndex < StreetLights.Num(); ++LightIndex)
+	{
+		if (USpotLightComponent* Lamp = StreetLights[LightIndex].Get())
+		{
+			Lamp->SetVisibility(bLampsOn);
+			Lamp->SetIntensity(StreetLightLumens[LightIndex] * NightAmount);
+		}
+	}
+}
+
+void AAtlantaCityActor::ApplySignalPhase(EAtlantaSignalPhase Phase)
+{
+	const int32 PhaseIndex = static_cast<int32>(Phase);
+	if (PhaseIndex == AppliedSignalPhase)
+	{
+		return;
+	}
+	AppliedSignalPhase = PhaseIndex;
+
+	FAtlantaSignalState State;
+	State.Phase = Phase;
+
+	using S = EAtlantaSurface;
+	for (const bool bNorthSouth : { true, false })
+	{
+		const bool bGreen = State.IsGreen(bNorthSouth);
+		const bool bAmber = State.IsAmber(bNorthSouth);
+		AtlantaSurfaces::ApplyLamp(GetSurfaceMaterial(bNorthSouth ? S::SignalNorthSouthRed : S::SignalEastWestRed), S::TrafficRed, S::TrafficRedOff, !bGreen && !bAmber);
+		AtlantaSurfaces::ApplyLamp(GetSurfaceMaterial(bNorthSouth ? S::SignalNorthSouthAmber : S::SignalEastWestAmber), S::TrafficAmber, S::TrafficAmberOff, bAmber);
+		AtlantaSurfaces::ApplyLamp(GetSurfaceMaterial(bNorthSouth ? S::SignalNorthSouthGreen : S::SignalEastWestGreen), S::TrafficGreen, S::TrafficGreenOff, bGreen);
+	}
 }

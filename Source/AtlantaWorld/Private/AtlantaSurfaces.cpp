@@ -27,6 +27,14 @@ namespace
 		return Look;
 	}
 
+	/** Adds a night look: the surface blends to NightHex and glows with InNightEmissive after dark. */
+	FAtlantaSurfaceLook GlowsAtNight(FAtlantaSurfaceLook Look, const TCHAR* NightHex, float InNightEmissive)
+	{
+		Look.NightColor = FLinearColor::FromSRGBColor(FColor::FromHex(NightHex));
+		Look.NightEmissive = InNightEmissive;
+		return Look;
+	}
+
 	/** One table for the whole palette: warm late-afternoon downtown, muted, nothing saturated except signals. */
 	TArray<FAtlantaSurfaceLook> BuildLookTable()
 	{
@@ -94,6 +102,43 @@ namespace
 		Set(S::SkylineGlass,    NoShadow(MakeLook(TEXT("5A6878"), 0.3f, 0.3f)));
 		Set(S::SkylineStone,    NoShadow(MakeLook(TEXT("8C8A86"), 0.8f)));
 		Set(S::BodyBone,        MakeLook(TEXT("ECE8DF"), 0.6f));
+
+		Set(S::TrafficAmber,    NoShadow(MakeLook(TEXT("FFB01F"), 0.3f, 0.f, 8.f)));
+		// Signal groups start dark; the city actor lights them from the signal plan every tick.
+		Set(S::SignalNorthSouthRed,   NoShadow(MakeLook(TEXT("3A1412"), 0.3f)));
+		Set(S::SignalNorthSouthAmber, NoShadow(MakeLook(TEXT("3A2A10"), 0.3f)));
+		Set(S::SignalNorthSouthGreen, NoShadow(MakeLook(TEXT("0F2A1A"), 0.3f)));
+		Set(S::SignalEastWestRed,     NoShadow(MakeLook(TEXT("3A1412"), 0.3f)));
+		Set(S::SignalEastWestAmber,   NoShadow(MakeLook(TEXT("3A2A10"), 0.3f)));
+		Set(S::SignalEastWestGreen,   NoShadow(MakeLook(TEXT("0F2A1A"), 0.3f)));
+		Set(S::WindowLit,       GlowsAtNight(MakeLook(TEXT("1E2227"), 0.15f, 0.4f), TEXT("FFC98A"), 0.8f));
+		Set(S::LampHead,        NoShadow(GlowsAtNight(MakeLook(TEXT("B5B8BB"), 0.35f, 0.9f), TEXT("FFE2B8"), 12.f)));
+		Set(S::NeonSign,        NoShadow(GlowsAtNight(MakeLook(TEXT("6E3444"), 0.4f), TEXT("FF5C8A"), 6.f)));
+
+		Set(S::TileLight,       MakeLook(TEXT("E8E4DA"), 0.3f));
+		Set(S::TileDark,        MakeLook(TEXT("2A2B2E"), 0.3f));
+		Set(S::DinerChrome,     MakeLook(TEXT("C8CCD0"), 0.2f, 1.f));
+		Set(S::BoothVinyl,      MakeLook(TEXT("8E2A2E"), 0.5f));
+		Set(S::SwitchPlate,     NoShadow(MakeLook(TEXT("F1EEE7"), 0.5f)));
+
+		Set(S::CarPaintRed,     MakeLook(TEXT("7E1F1C"), 0.3f, 0.2f));
+		Set(S::CarPaintBlue,    MakeLook(TEXT("23344F"), 0.3f, 0.2f));
+		Set(S::CarPaintSilver,  MakeLook(TEXT("A7AAAE"), 0.3f, 0.7f));
+		Set(S::CarPaintBlack,   MakeLook(TEXT("1A1B1D"), 0.25f, 0.2f));
+		Set(S::CarPaintWhite,   MakeLook(TEXT("E4E2DC"), 0.3f, 0.1f));
+		Set(S::CarPaintGreen,   MakeLook(TEXT("2E4A3C"), 0.3f, 0.2f));
+		Set(S::CarPaintCab,     MakeLook(TEXT("D9A82B"), 0.35f, 0.1f));
+		Set(S::CarGlass,        MakeLook(TEXT("1A1F25"), 0.05f, 0.3f));
+		Set(S::Tire,            MakeLook(TEXT("1C1C1C"), 0.9f));
+		Set(S::Headlight,       NoShadow(GlowsAtNight(MakeLook(TEXT("DCDCD6"), 0.2f), TEXT("FFF4DE"), 10.f)));
+		Set(S::Taillight,       NoShadow(GlowsAtNight(MakeLook(TEXT("5A1210"), 0.3f), TEXT("FF2A1F"), 6.f)));
+
+		Set(S::ClothNavy,       MakeLook(TEXT("26324A"), 0.85f));
+		Set(S::ClothOlive,      MakeLook(TEXT("56603C"), 0.85f));
+		Set(S::ClothRust,       MakeLook(TEXT("8A4A32"), 0.85f));
+		Set(S::ClothCharcoal,   MakeLook(TEXT("3A3B3E"), 0.85f));
+		Set(S::ClothDenim,      MakeLook(TEXT("3F5A7A"), 0.85f));
+		Set(S::ClothCream,      MakeLook(TEXT("D8CDB6"), 0.85f));
 		return Table;
 	}
 }
@@ -147,4 +192,29 @@ UMaterialInstanceDynamic* AtlantaSurfaces::CreateMaterial(UMaterialInterface* Ba
 	Instance->SetScalarParameterValue(TEXT("Metallic"), Look.Metallic);
 	Instance->SetScalarParameterValue(TEXT("Emissive"), Look.Emissive);
 	return Instance;
+}
+
+void AtlantaSurfaces::ApplyNight(UMaterialInstanceDynamic* Material, EAtlantaSurface Surface, float NightAmount)
+{
+	const FAtlantaSurfaceLook& Look = GetLook(Surface);
+	if (!Material || !Look.ReactsToNight())
+	{
+		return;
+	}
+
+	const float Night = FMath::Clamp(NightAmount, 0.f, 1.f);
+	Material->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Look.Color, Look.NightColor, Night));
+	Material->SetScalarParameterValue(TEXT("Emissive"), Look.Emissive + Look.NightEmissive * Night);
+}
+
+void AtlantaSurfaces::ApplyLamp(UMaterialInstanceDynamic* Material, EAtlantaSurface OnSurface, EAtlantaSurface OffSurface, bool bLit)
+{
+	if (!Material)
+	{
+		return;
+	}
+
+	const FAtlantaSurfaceLook& Look = GetLook(bLit ? OnSurface : OffSurface);
+	Material->SetVectorParameterValue(TEXT("Color"), Look.Color);
+	Material->SetScalarParameterValue(TEXT("Emissive"), Look.Emissive);
 }

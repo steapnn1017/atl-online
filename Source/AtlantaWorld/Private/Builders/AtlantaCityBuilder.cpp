@@ -292,9 +292,19 @@ void FAtlantaCityBuilder::AddWindowBands(const FBox2D& Rect, double ZMin, double
 	{
 		for (double BandZ = ZMin; BandZ + BandHeight <= ZMax; BandZ += FloorHeight)
 		{
-			AddFacadeBox(Surface, Facade, 0.0, Facade.Length, 0.0, 3.0, BandZ, BandZ + BandHeight);
+			// Dark ribbon windows light up floor by floor at night; other surfaces stay as given.
+			const FVector BandCenter(Facade.Start + Facade.Along * (Facade.Length * 0.5), BandZ);
+			const EAtlantaSurface BandSurface = Surface == EAtlantaSurface::WindowDark ? WindowSurfaceAt(BandCenter) : Surface;
+			AddFacadeBox(BandSurface, Facade, 0.0, Facade.Length, 0.0, 3.0, BandZ, BandZ + BandHeight);
 		}
 	}
+}
+
+EAtlantaSurface FAtlantaCityBuilder::WindowSurfaceAt(const FVector& WindowCenter)
+{
+	const uint32 Hash = HashCombineFast(HashCombineFast(GetTypeHash(FMath::RoundToDouble(WindowCenter.X)),
+		GetTypeHash(FMath::RoundToDouble(WindowCenter.Y))), GetTypeHash(FMath::RoundToDouble(WindowCenter.Z)));
+	return Hash % 100u < 35u ? EAtlantaSurface::WindowLit : EAtlantaSurface::WindowDark;
 }
 
 float FAtlantaCityBuilder::YawOf(const FVector2D& Direction)
