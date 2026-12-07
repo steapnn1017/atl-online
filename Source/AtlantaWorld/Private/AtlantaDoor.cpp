@@ -24,6 +24,8 @@ AAtlantaDoor::AAtlantaDoor()
 	bReplicates = true;
 	SetReplicateMovement(false);
 	SetCanBeDamaged(false);
+	// Doors are seen from across the street; the default 150 m relevancy would make them pop in.
+	SetNetCullDistanceSquared(FMath::Square(40000.f));
 
 	USceneComponent* SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = SceneRoot;

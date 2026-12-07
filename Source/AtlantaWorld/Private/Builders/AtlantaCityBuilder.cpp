@@ -126,6 +126,8 @@ void FAtlantaCityBuilder::BuildSkyline()
 	// Distant silhouettes that are never reached: a Midtown cluster to the north and a low ring
 	// around the rest of the horizon. No collision and no shadows, so they cost very little.
 	FRandomStream Rng(Layout.Seed + 29);
+	const FVector2D OuterRingHalf((Layout.Rows + 1) * 0.5 * Layout.GetPitch() + Layout.PlatformSize * 0.5,
+		(Layout.Cols + 1) * 0.5 * Layout.GetPitch() + Layout.PlatformSize * 0.5);
 
 	for (int32 Index = 0; Index < 28; ++Index)
 	{
@@ -150,14 +152,16 @@ void FAtlantaCityBuilder::BuildSkyline()
 	for (int32 Index = 0; Index < 70; ++Index)
 	{
 		const double Angle = Rng.FRandRange(0.f, static_cast<float>(UE_TWO_PI));
-		const double Radius = Rng.FRandRange(32000.f, 52000.f);
+		const double Radius = Rng.FRandRange(36000.f, 60000.f);
 		const FVector2D Size(Rng.FRandRange(2000.f, 5000.f), Rng.FRandRange(2000.f, 5000.f));
 		const double MassHeight = Rng.FRandRange(1500.f, 7000.f);
 		const EAtlantaSurface Surface = Rng.FRand() < 0.5f ? EAtlantaSurface::SkylineGlass : EAtlantaSurface::SkylineStone;
 
 		const FVector2D Center(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius);
 		const bool bInsideMidtown = Center.X > 45000.0 && FMath::Abs(Center.Y) < 30000.0;
-		if (!bInsideMidtown)
+		// Keep masses off the outer ring of blocks, whose reach grows with the district size.
+		const bool bOverOuterRing = FMath::Abs(Center.X) < OuterRingHalf.X + Size.X * 0.5 && FMath::Abs(Center.Y) < OuterRingHalf.Y + Size.Y * 0.5;
+		if (!bInsideMidtown && !bOverOuterRing)
 		{
 			AddFootprintBox(Surface, FBox2D(Center - Size * 0.5, Center + Size * 0.5), 0.0, MassHeight, EAtlantaCollision::None);
 		}

@@ -72,6 +72,9 @@ void FAtlantaCityBuilder::BuildParcel(const FAtlantaParcel& Parcel, const FBox2D
 	case EAtlantaBuildingKind::ConvenienceStore:
 		BuildConvenienceStore(Rect, Parcel.SignText);
 		break;
+	case EAtlantaBuildingKind::Diner:
+		BuildDiner(Rect, Parcel.SignText);
+		break;
 	}
 
 	Minimap.Buildings.Add(Rect);

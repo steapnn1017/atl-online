@@ -55,40 +55,9 @@ void FAtlantaCityBuilder::BuildConvenienceStore(const FBox2D& Rect, const FStrin
 		EAtlantaSurface::ProductGreen, EAtlantaSurface::ProductWhite };
 	const int32 ProductCount = static_cast<int32>(UE_ARRAY_COUNT(ProductSurfaces));
 
-	// Window in an outside wall: brick below the sill and above the head, glass in the middle of
-	// the wall, an aluminium frame with a mullion every ~2.5 m. Opening is the wall's footprint
-	// across the gap; the gap runs along X when bAlongX.
 	const auto AddStoreWindow = [this, FloorZ, CeilingZ](const FBox2D& Opening, bool bAlongX)
 	{
-		const double SillZ = FloorZ + 75.0;
-		const double HeadZ = FloorZ + 345.0;
-		AddFootprintBox(EAtlantaSurface::BrickCream, Opening, FloorZ, SillZ);
-		AddFootprintBox(EAtlantaSurface::BrickCream, Opening, HeadZ, CeilingZ);
-
-		const FVector2D OpeningCenter = Opening.GetCenter();
-		const FVector2D OpeningSize = Opening.GetSize();
-		const double Span = bAlongX ? OpeningSize.X : OpeningSize.Y;
-		const double FrameDepth = (bAlongX ? OpeningSize.Y : OpeningSize.X) + 4.0;
-		const auto Oriented = [bAlongX](double AlongSize, double AcrossSize, double HeightSize)
-		{
-			return bAlongX ? FVector(AlongSize, AcrossSize, HeightSize) : FVector(AcrossSize, AlongSize, HeightSize);
-		};
-		const auto Shifted = [bAlongX, &OpeningCenter](double Offset)
-		{
-			return OpeningCenter + (bAlongX ? FVector2D(Offset, 0.0) : FVector2D(0.0, Offset));
-		};
-
-		const double PaneMidZ = (SillZ + HeadZ) * 0.5;
-		City.AddBox(EAtlantaSurface::GlassDark, FVector(OpeningCenter, PaneMidZ), Oriented(Span, 5.0, HeadZ - SillZ), EAtlantaCollision::Solid);
-		City.AddBox(EAtlantaSurface::Aluminum, FVector(OpeningCenter, SillZ + 4.0), Oriented(Span, FrameDepth, 8.0), EAtlantaCollision::None);
-		City.AddBox(EAtlantaSurface::Aluminum, FVector(OpeningCenter, HeadZ - 4.0), Oriented(Span, FrameDepth, 8.0), EAtlantaCollision::None);
-
-		const int32 Panes = FMath::Max(1, FMath::RoundToInt(Span / 250.0));
-		for (int32 PostIndex = 0; PostIndex <= Panes; ++PostIndex)
-		{
-			const double PostOffset = FMath::Clamp(-Span * 0.5 + PostIndex * Span / Panes, -Span * 0.5 + 4.0, Span * 0.5 - 4.0);
-			City.AddBox(EAtlantaSurface::Aluminum, FVector(Shifted(PostOffset), PaneMidZ), Oriented(8.0, FrameDepth, HeadZ - SillZ), EAtlantaCollision::None);
-		}
+		AddShopWindow(Opening, bAlongX, EAtlantaSurface::BrickCream, FloorZ, FloorZ + 75.0, FloorZ + 345.0, CeilingZ);
 	};
 
 	// Shell: brick walls, flat roof slab, painted ceiling and a vinyl floor.
@@ -120,14 +89,18 @@ void FAtlantaCityBuilder::BuildConvenienceStore(const FBox2D& Rect, const FStrin
 	SpawnDoor(FVector(Spot(1250.0, PlanWidth - WallDepth * 0.5), FloorZ), -90.f, EAtlantaDoorStyle::Glass);
 	AddFootprintBox(EAtlantaSurface::MetalDark, Area(1240.0, 1420.0, 1360.0, EastV), FloorZ + 1.0, FloorZ + 2.0, EAtlantaCollision::None);
 
-	// Ceiling lights over the sales floor and the counter.
+	// Ceiling lights over the sales floor and the counter, on a switch on the stockroom partition.
 	const FLinearColor ShopLight(1.f, 0.95f, 0.88f);
-	const FVector2D LightSpots[] = { Spot(650.0, 450.0), Spot(650.0, 1150.0), Spot(1500.0, 450.0), Spot(1500.0, 1150.0), Spot(2350.0, 1100.0) };
-	for (const FVector2D& LightAt : LightSpots)
+	TArray<FAtlantaRoomLight> SalesFloorLights;
+	for (const FVector2D& LightAt : { Spot(650.0, 450.0), Spot(650.0, 1150.0), Spot(1500.0, 450.0), Spot(1500.0, 1150.0), Spot(2350.0, 1100.0) })
 	{
-		City.AddBox(EAtlantaSurface::LightPanel, FVector(LightAt, CeilingZ - 2.0), FVector(120.0, 60.0, 2.0), EAtlantaCollision::None);
-		City.AddLight(FVector(LightAt, CeilingZ - 30.0), 3500.f, ShopLight, 900.f);
+		FAtlantaRoomLight& RoomLight = SalesFloorLights.AddDefaulted_GetRef();
+		RoomLight.Location = FVector(LightAt, CeilingZ - 2.0);
+		RoomLight.PanelSize = FVector2D(120.0, 60.0);
+		RoomLight.Lumens = 3500.f;
+		RoomLight.AttenuationRadius = 900.f;
 	}
+	SpawnLightSwitch(FVector(Spot(1880.0, 608.0), FloorZ + 120.0), 90.f, SalesFloorLights);
 
 	// Gondolas: three double-sided runs across the middle of the sales floor.
 	for (const double GondolaU : { 350.0, 850.0, 1350.0 })
@@ -198,8 +171,13 @@ void FAtlantaCityBuilder::BuildConvenienceStore(const FBox2D& Rect, const FStrin
 	SpawnDoor(FVector(Spot(1955.0, 600.0), FloorZ), -90.f, EAtlantaDoorStyle::Metal);
 	City.AddSign(TEXT("EMPLOYEES ONLY"), FVector(Spot(2005.0, 609.0), FloorZ + 262.0), 90.f, 14.f, FColor(45, 45, 48));
 
-	City.AddBox(EAtlantaSurface::LightPanel, FVector(Spot(2190.0, 310.0), CeilingZ - 2.0), FVector(120.0, 30.0, 2.0), EAtlantaCollision::None);
-	City.AddLight(FVector(Spot(2190.0, 310.0), CeilingZ - 30.0), 1500.f, ShopLight, 600.f);
+	TArray<FAtlantaRoomLight> StockroomLights;
+	FAtlantaRoomLight& StockroomLight = StockroomLights.AddDefaulted_GetRef();
+	StockroomLight.Location = FVector(Spot(2190.0, 310.0), CeilingZ - 2.0);
+	StockroomLight.PanelSize = FVector2D(120.0, 30.0);
+	StockroomLight.Lumens = 1500.f;
+	StockroomLight.AttenuationRadius = 600.f;
+	SpawnLightSwitch(FVector(Spot(2100.0, 592.0), FloorZ + 120.0), -90.f, StockroomLights);
 
 	// Metal rack along the west wall, cartons on every shelf.
 	const FBox2D RackArea = Area(1850.0, WallDepth, 2450.0, 85.0);
@@ -354,4 +332,56 @@ void FAtlantaCityBuilder::SpawnDoor(const FVector& HingeLocation, float Yaw, EAt
 
 	Door->SetDoorStyle(Style);
 	Door->FinishSpawning(DoorTransform);
+}
+
+void FAtlantaCityBuilder::SpawnLightSwitch(const FVector& Location, float Yaw, const TArray<FAtlantaRoomLight>& RoomLights)
+{
+	// Replicated gameplay actor like the doors: only the authority spawns it.
+	if (!bSpawnGameplayActors)
+	{
+		return;
+	}
+
+	const FTransform SwitchTransform(FRotator(0.f, Yaw, 0.f), Location);
+	AAtlantaLightSwitch* LightSwitch = World.SpawnActorDeferred<AAtlantaLightSwitch>(AAtlantaLightSwitch::StaticClass(), SwitchTransform, nullptr, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!LightSwitch)
+	{
+		UE_LOG(LogAtlantaWorld, Error, TEXT("Could not spawn a light switch at %s."), *Location.ToString());
+		return;
+	}
+
+	LightSwitch->SetRoomLights(RoomLights);
+	LightSwitch->FinishSpawning(SwitchTransform);
+}
+
+void FAtlantaCityBuilder::AddShopWindow(const FBox2D& Opening, bool bAlongX, EAtlantaSurface WallSurface, double FloorZ, double SillZ, double HeadZ, double TopZ)
+{
+	AddFootprintBox(WallSurface, Opening, FloorZ, SillZ);
+	AddFootprintBox(WallSurface, Opening, HeadZ, TopZ);
+
+	const FVector2D OpeningCenter = Opening.GetCenter();
+	const FVector2D OpeningSize = Opening.GetSize();
+	const double Span = bAlongX ? OpeningSize.X : OpeningSize.Y;
+	const double FrameDepth = (bAlongX ? OpeningSize.Y : OpeningSize.X) + 4.0;
+	const auto Oriented = [bAlongX](double AlongSize, double AcrossSize, double HeightSize)
+	{
+		return bAlongX ? FVector(AlongSize, AcrossSize, HeightSize) : FVector(AcrossSize, AlongSize, HeightSize);
+	};
+	const auto Shifted = [bAlongX, &OpeningCenter](double Offset)
+	{
+		return OpeningCenter + (bAlongX ? FVector2D(Offset, 0.0) : FVector2D(0.0, Offset));
+	};
+
+	const double PaneMidZ = (SillZ + HeadZ) * 0.5;
+	City.AddBox(EAtlantaSurface::GlassDark, FVector(OpeningCenter, PaneMidZ), Oriented(Span, 5.0, HeadZ - SillZ), EAtlantaCollision::Solid);
+	City.AddBox(EAtlantaSurface::Aluminum, FVector(OpeningCenter, SillZ + 4.0), Oriented(Span, FrameDepth, 8.0), EAtlantaCollision::None);
+	City.AddBox(EAtlantaSurface::Aluminum, FVector(OpeningCenter, HeadZ - 4.0), Oriented(Span, FrameDepth, 8.0), EAtlantaCollision::None);
+
+	const int32 Panes = FMath::Max(1, FMath::RoundToInt(Span / 250.0));
+	for (int32 PostIndex = 0; PostIndex <= Panes; ++PostIndex)
+	{
+		const double PostOffset = FMath::Clamp(-Span * 0.5 + PostIndex * Span / Panes, -Span * 0.5 + 4.0, Span * 0.5 - 4.0);
+		City.AddBox(EAtlantaSurface::Aluminum, FVector(Shifted(PostOffset), PaneMidZ), Oriented(8.0, FrameDepth, HeadZ - SillZ), EAtlantaCollision::None);
+	}
 }

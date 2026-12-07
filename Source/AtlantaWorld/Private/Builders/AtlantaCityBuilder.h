@@ -4,6 +4,7 @@
 #include "AtlantaCityActor.h"
 #include "AtlantaCityLayout.h"
 #include "AtlantaDoor.h"
+#include "AtlantaLightSwitch.h"
 #include "AtlantaSurfaces.h"
 #include "Math/RandomStream.h"
 
@@ -36,7 +37,8 @@ struct FAtlantaFacade
  *   AtlantaCityBuilder.cpp     ground, blocks, outer ring, skyline, boundary, shared helpers
  *   AtlantaStreetBuilder.cpp   sidewalks, markings, signals, street signs, street furniture
  *   AtlantaBuildingBuilder.cpp building archetypes, plazas, park, parking
- *   AtlantaStoreBuilder.cpp    the enterable convenience store and door spawning
+ *   AtlantaStoreBuilder.cpp    the enterable convenience store, shop windows, door and switch spawning
+ *   AtlantaDinerBuilder.cpp    the enterable diner
  */
 class FAtlantaCityBuilder
 {
@@ -96,6 +98,17 @@ private:
 	void BuildConvenienceStore(const FBox2D& Rect, const FString& SignText);
 	void BuildGondola(const FVector2D& Center, float Length, FRandomStream& Rng);
 	void SpawnDoor(const FVector& HingeLocation, float Yaw, EAtlantaDoorStyle Style);
+	/** Wall switch for a room's ceiling lights. Location on the wall face, Yaw towards the room. */
+	void SpawnLightSwitch(const FVector& Location, float Yaw, const TArray<FAtlantaRoomLight>& RoomLights);
+	/**
+	 * Storefront window in an outside wall: WallSurface below the sill and above the head, glass
+	 * between, an aluminium frame with a mullion every ~2.5 m. Opening is the wall's footprint
+	 * across the gap; the gap runs along X when bAlongX.
+	 */
+	void AddShopWindow(const FBox2D& Opening, bool bAlongX, EAtlantaSurface WallSurface, double FloorZ, double SillZ, double HeadZ, double TopZ);
+
+	// AtlantaDinerBuilder.cpp
+	void BuildDiner(const FBox2D& Rect, const FString& SignText);
 
 	// Shared helpers (AtlantaCityBuilder.cpp)
 	FBox2D LotToWorld(const FAtlantaBlockPlan& Block, const FBox2D& LotRect) const;

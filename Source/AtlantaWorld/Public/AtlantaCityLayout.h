@@ -29,7 +29,8 @@ enum class EAtlantaBuildingKind : uint8
 	ShopRow,
 	ParkingDeck,
 	CivicDome,
-	ConvenienceStore
+	ConvenienceStore,
+	Diner
 };
 
 struct FAtlantaParcel
@@ -105,6 +106,6 @@ struct ATLANTAWORLD_API FAtlantaCityLayout
 	/** Nearest street ("Peachtree St", or "Peachtree St & Ellis St" at a corner) and the district. */
 	FAtlantaLocationInfo DescribeLocation(const FVector& WorldLocation) const;
 
-	/** The first playable district: a 3x3 grid of downtown blocks. */
+	/** The first playable district: a 4x4 grid of downtown blocks. */
 	static FAtlantaCityLayout MakeDowntown();
 };
