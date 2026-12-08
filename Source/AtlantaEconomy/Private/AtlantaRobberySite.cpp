@@ -59,7 +59,7 @@ void AAtlantaRobberySite::HandleInteracted(UAtlantaInteractableComponent* Intera
 	}
 
 	AAtlantaEconomyPlayerState* EconomyState = Cast<AAtlantaEconomyPlayerState>(InstigatorPawn->GetPlayerState());
-	if (!EconomyState || !EconomyState->GetInventory())
+	if (!EconomyState || !EconomyState->IsEconomyReady() || !EconomyState->GetInventory())
 	{
 		return;
 	}

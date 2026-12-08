@@ -1,0 +1,34 @@
+# Local development only. PostgreSQL is not published to the host. Production must use
+# managed secret storage and terminate TLS at Kestrel or a trusted HTTPS proxy.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: atlanta
+      POSTGRES_USER: atlanta_dev
+      POSTGRES_PASSWORD: ${ATLANTA_DB_PASSWORD:?Set ATLANTA_DB_PASSWORD in the shell or .env}
+    volumes:
+      - atlanta-postgres:/var/lib/postgresql/data
+      - ./Services/AtlantaBackend/Database/schema.sql:/docker-entrypoint-initdb.d/001-profile-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlanta_dev -d atlanta"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build:
+      context: Services/AtlantaBackend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Atlanta: Host=postgres;Port=5432;Database=atlanta;Username=atlanta_dev;Password=${ATLANTA_DB_PASSWORD:?Set ATLANTA_DB_PASSWORD in the shell or .env}
+      AtlantaBackend__ServiceToken: ${ATLANTA_BACKEND_SERVICE_TOKEN:?Set ATLANTA_BACKEND_SERVICE_TOKEN in the shell or .env}
+    ports:
+      - "127.0.0.1:8085:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  atlanta-postgres:

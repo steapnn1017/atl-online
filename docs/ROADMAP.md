@@ -43,7 +43,7 @@ and the replication budget before committing to a city-scale approach.
 
 | Feature | State |
 | --- | --- |
-| AtlantaEconomy module; replicated owner-only cash, bank balance, reputation and inventory | Code written; no persistence; not tested in Unreal |
+| AtlantaEconomy module; replicated owner-only cash, bank balance, reputation and inventory | Code written; Phase 5 persistence bridge added, not tested in Unreal |
 | Wanted level replicated for the session, with timed decay | Code written; no police response yet |
 | Modular robbery-site actor with server-side progress, presence check, payout and cooldown | Code written; first used at Peach State Mart register |
 | Cash and wanted display in the Slate HUD | Code written; not tested in Unreal |
@@ -59,7 +59,7 @@ the server. This is a gameplay foundation, not a complete economy or security ce
 
 | Feature | State |
 | --- | --- |
-| Server-priced lifestyle offers and owner-only replicated vehicle/property/clothing IDs | Code written; session-only, not tested in Unreal |
+| Server-priced lifestyle offers and owner-only replicated vehicle/property/clothing IDs | Code written; profile API can persist IDs when configured, not tested end to end |
 | Runtime kiosks for Peachline S4, Peach State jacket and downtown studio listing | Code written; interaction prompts and authoritative purchase; no catalog menu yet |
 | Driveable owned vehicles, test drive, customization, garage storage | Not implemented |
 | Clothing equip visuals, character customization menu and saved outfits | Not implemented |
@@ -69,11 +69,21 @@ The purchase registry is deliberately separate from ambient traffic actors. Do n
 vehicle purchase record as a driveable or persistent vehicle until Phase 4's remaining items pass
 the Windows multiplayer test plan.
 
-## Phase 5: Online
+## Phase 5: Online (in progress; backend persistence slice written, EOS setup open)
 
-The dedicated server fleet, player authentication (EOS), multiplayer synchronization at scale,
-persistent accounts (a PostgreSQL backend behind an ASP.NET Core service, never reached directly by
-game clients), the server-side economy, multiplayer robberies, player interactions, friends and crews.
+| Feature | State |
+| --- | --- |
+| Dedicated server target and multiplayer actor replication foundations | Code written; requires source-built engine and network tests |
+| ASP.NET Core 10 + PostgreSQL profile API, private bearer auth, input bounds, optimistic revisions | Code written; CI build added; not run locally yet |
+| Unreal server-only profile load/save on login, every 60 s and logout | Code written using active Online Subsystem identity; not compiled/tested in UE |
+| Economy locked until profile load; pause mutations after persistence errors | Code written; needs outage/conflict testing |
+| EOS product identity and authentication | Not configured; needs Epic Developer Portal product/client credentials and Windows validation |
+| Dedicated-server hosting fleet, player synchronization at scale, friends, crews | Not implemented |
+
+The API is one backend service and one PostgreSQL database. The game client never receives the
+service token and never connects to PostgreSQL. Local Docker Compose publishes only the API on
+loopback and does not publish the database port. Production requires TLS, secrets from a server
+secret manager, a least-privilege database role and a source-built Unreal dedicated-server runner.
 
 ## Phase 6: Criminal progression
 

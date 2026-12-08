@@ -1,5 +1,6 @@
 #include "AtlantaInventoryComponent.h"
 
+#include "AtlantaEconomyPlayerState.h"
 #include "GameFramework/Actor.h"
 #include "Net/UnrealNetwork.h"
 
@@ -23,7 +24,9 @@ void UAtlantaInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProp
 bool UAtlantaInventoryComponent::AddItem(FName ItemId, int32 Quantity)
 {
 	const AActor* ComponentOwner = GetOwner();
-	if (!ComponentOwner || !ComponentOwner->HasAuthority() || ItemId.IsNone() || Quantity <= 0 || Quantity > MaxStackSize)
+	const AAtlantaEconomyPlayerState* EconomyOwner = Cast<AAtlantaEconomyPlayerState>(ComponentOwner);
+	if (!ComponentOwner || !ComponentOwner->HasAuthority() || !EconomyOwner || !EconomyOwner->IsEconomyReady() ||
+		ItemId.IsNone() || Quantity <= 0 || Quantity > MaxStackSize)
 	{
 		return false;
 	}
@@ -53,7 +56,8 @@ bool UAtlantaInventoryComponent::AddItem(FName ItemId, int32 Quantity)
 bool UAtlantaInventoryComponent::RemoveItem(FName ItemId, int32 Quantity)
 {
 	const AActor* ComponentOwner = GetOwner();
-	if (!ComponentOwner || !ComponentOwner->HasAuthority() || ItemId.IsNone() || Quantity <= 0)
+	const AAtlantaEconomyPlayerState* EconomyOwner = Cast<AAtlantaEconomyPlayerState>(ComponentOwner);
+	if (!ComponentOwner || !ComponentOwner->HasAuthority() || !EconomyOwner || !EconomyOwner->IsEconomyReady() || ItemId.IsNone() || Quantity <= 0)
 	{
 		return false;
 	}
@@ -73,6 +77,29 @@ bool UAtlantaInventoryComponent::RemoveItem(FName ItemId, int32 Quantity)
 		Items.RemoveAt(EntryIndex);
 	}
 	GetOwner()->ForceNetUpdate();
+	return true;
+}
+
+bool UAtlantaInventoryComponent::ReplaceItemsFromServerSnapshot(const TArray<FAtlantaInventoryEntry>& NewItems)
+{
+	const AActor* ComponentOwner = GetOwner();
+	if (!ComponentOwner || !ComponentOwner->HasAuthority() || NewItems.Num() > 256)
+	{
+		return false;
+	}
+
+	TSet<FName> SeenItemIds;
+	for (const FAtlantaInventoryEntry& Entry : NewItems)
+	{
+		if (Entry.ItemId.IsNone() || Entry.Quantity < 1 || Entry.Quantity > MaxStackSize || SeenItemIds.Contains(Entry.ItemId))
+		{
+			return false;
+		}
+		SeenItemIds.Add(Entry.ItemId);
+	}
+
+	Items = NewItems;
+	ComponentOwner->ForceNetUpdate();
 	return true;
 }
 

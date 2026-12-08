@@ -39,3 +39,11 @@ desktop.ini
 # Python bytecode from Tools/
 __pycache__/
 *.pyc
+
+# Local secrets and service data
+.env
+.env.*
+!.env.example
+Services/**/bin/
+Services/**/obj/
+Services/**/Data/

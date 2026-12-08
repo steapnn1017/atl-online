@@ -10,7 +10,8 @@ docs on macOS or Linux, but you need Windows to compile, run or package.
 | Unreal Engine | 5.8 | Epic Games Launcher install, or built from source (needed only for the dedicated server target) |
 | Visual Studio | 2022 17.14+ or 2026 | Workload "Game development with C++", component "MSVC v14.50 (or newer)" |
 | Windows SDK | 10.0.26100 or newer | Installed with Visual Studio |
-| .NET | Whatever UE 5.8's UnrealBuildTool requires | Installed by Visual Studio's game workload |
+| .NET SDK | 10.0 LTS for `Services/AtlantaBackend`; UnrealBuildTool runtime follows UE 5.8 | Install .NET 10 SDK for backend development |
+| Docker Desktop | Current stable | Optional; local PostgreSQL/API via Compose |
 | Git | 2.40+ | |
 | Git LFS | 3.x | `git lfs install` once per machine. On macOS: `brew install git-lfs` |
 | Python | 3.10+ | Optional, to run `Tools/validate_repo.py` locally |
@@ -74,6 +75,29 @@ git commit -m "Add character content and surface material"
 `.gitattributes` routes `*.uasset` and `*.umap` through LFS. Check with `git lfs ls-files`.
 Packaged builds and CI expect these assets, so commit them before tagging a release.
 
+### 6. Local backend (Phase 5)
+
+Install the .NET 10 SDK and Docker Desktop. Copy `.env.example` to `.env` and replace both values
+with randomly generated secrets. The `.env` file is ignored by Git. Start the private profile API
+and PostgreSQL for local development:
+
+```powershell
+docker compose up --build
+```
+
+The API binds only to `127.0.0.1:8085`; PostgreSQL has no host-published port. In the local game
+server process, set `ATLANTA_BACKEND_URL=http://127.0.0.1:8085`,
+`ATLANTA_BACKEND_SERVICE_TOKEN` to the same token, and `ATLANTA_BACKEND_ALLOW_HTTP_DEV=1`.
+Shipping builds refuse HTTP. In production, use HTTPS and a server secret manager. Configure the API database connection with
+`SSL Mode=VerifyFull` and a trusted root certificate path. The database
+schema is initialized only on the first creation of the local Docker volume; production must apply
+versioned schema changes through deployment operations.
+
+Build the API separately with `dotnet build Services/AtlantaBackend/AtlantaBackend.csproj -c Release`.
+The game server uses its active Unreal Online Subsystem ID. EOS is not configured in the project
+yet, so cross-session persistence requires EOS product/client setup and a Windows test before it is
+available to players.
+
 ## Running
 
 ### In the editor
@@ -124,7 +148,7 @@ anyway with the fallbacks.
 
 | Workflow | Runs on | Trigger | Does |
 | --- | --- | --- | --- |
-| `validate.yml` | GitHub-hosted Ubuntu | Every push to `main`, every PR | `Tools/validate_repo.py`, Python compile check, PowerShell parse check |
+| `validate.yml` | GitHub-hosted Ubuntu | Every push to `main`, every PR | Repository checks, Python compile, PowerShell parse, .NET 10 backend build |
 | `build-windows.yml` | Self-hosted Windows runner | Manual (*Run workflow*), or push of a `v*` tag | Compile, package, upload a zip artifact. On tags, a Shipping build published as a GitHub Release |
 
 Release:

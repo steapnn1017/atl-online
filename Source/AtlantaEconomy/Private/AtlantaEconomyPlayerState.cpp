@@ -41,7 +41,7 @@ void AAtlantaEconomyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProp
 
 bool AAtlantaEconomyPlayerState::AddCash(int64 Amount)
 {
-	if (!HasAuthority() || Amount <= 0 || Amount > MaxAccountBalance || Cash > MaxAccountBalance - Amount)
+	if (!HasAuthority() || !bEconomyReady || Amount <= 0 || Amount > MaxAccountBalance || Cash > MaxAccountBalance - Amount)
 	{
 		return false;
 	}
@@ -53,7 +53,7 @@ bool AAtlantaEconomyPlayerState::AddCash(int64 Amount)
 
 bool AAtlantaEconomyPlayerState::DepositCash(int64 Amount)
 {
-	if (!HasAuthority() || Amount <= 0 || Amount > Cash || BankBalance > MaxAccountBalance - Amount)
+	if (!HasAuthority() || !bEconomyReady || Amount <= 0 || Amount > Cash || BankBalance > MaxAccountBalance - Amount)
 	{
 		return false;
 	}
@@ -66,7 +66,7 @@ bool AAtlantaEconomyPlayerState::DepositCash(int64 Amount)
 
 bool AAtlantaEconomyPlayerState::WithdrawCash(int64 Amount)
 {
-	if (!HasAuthority() || Amount <= 0 || Amount > BankBalance || Cash > MaxAccountBalance - Amount)
+	if (!HasAuthority() || !bEconomyReady || Amount <= 0 || Amount > BankBalance || Cash > MaxAccountBalance - Amount)
 	{
 		return false;
 	}
@@ -79,7 +79,7 @@ bool AAtlantaEconomyPlayerState::WithdrawCash(int64 Amount)
 
 void AAtlantaEconomyPlayerState::AddCriminalReputation(int32 Amount)
 {
-	if (!HasAuthority() || Amount <= 0 || CriminalReputation > MAX_int32 - Amount)
+	if (!HasAuthority() || !bEconomyReady || Amount <= 0 || CriminalReputation > MAX_int32 - Amount)
 	{
 		return;
 	}
@@ -89,7 +89,7 @@ void AAtlantaEconomyPlayerState::AddCriminalReputation(int32 Amount)
 
 void AAtlantaEconomyPlayerState::RaiseWantedLevel(uint8 MinimumLevel)
 {
-	if (!HasAuthority())
+	if (!HasAuthority() || !bEconomyReady)
 	{
 		return;
 	}
@@ -98,9 +98,145 @@ void AAtlantaEconomyPlayerState::RaiseWantedLevel(uint8 MinimumLevel)
 	ScheduleWantedDecay();
 }
 
+bool AAtlantaEconomyPlayerState::CreatePersistenceSnapshot(FAtlantaPlayerProfileSnapshot& OutSnapshot) const
+{
+	if (!HasAuthority() || !Inventory || !bPersistentProfileLoaded)
+	{
+		return false;
+	}
+	OutSnapshot.SchemaVersion = 1;
+	OutSnapshot.Cash = Cash;
+	OutSnapshot.BankBalance = BankBalance;
+	OutSnapshot.CriminalReputation = CriminalReputation;
+	OutSnapshot.WantedLevel = WantedLevel;
+	OutSnapshot.Inventory = Inventory->GetItems();
+	OutSnapshot.VehicleIds = OwnedVehicleIds;
+	OutSnapshot.PropertyIds = OwnedPropertyIds;
+	OutSnapshot.ClothingIds = OwnedClothingIds;
+	return true;
+}
+
+bool AAtlantaEconomyPlayerState::ApplyPersistenceSnapshot(const FAtlantaPlayerProfileSnapshot& Snapshot, int64 Revision, const FString& AccountId)
+{
+	if (!HasAuthority() || AccountId.IsEmpty() || AccountId.Len() > 128 || !Inventory || Snapshot.SchemaVersion != 1 || Revision < 1 ||
+		Snapshot.Cash < 0 || Snapshot.Cash > MaxAccountBalance || Snapshot.BankBalance < 0 ||
+		Snapshot.BankBalance > MaxAccountBalance || Snapshot.CriminalReputation < 0 || Snapshot.WantedLevel > MaxWantedLevel ||
+		Snapshot.VehicleIds.Num() > 256 || Snapshot.PropertyIds.Num() > 256 || Snapshot.ClothingIds.Num() > 256)
+	{
+		return false;
+	}
+
+	const auto AreUniqueNonEmptyIds = [](const TArray<FName>& ItemIds)
+	{
+		TSet<FName> UniqueIds;
+		for (const FName ItemId : ItemIds)
+		{
+			if (ItemId.IsNone() || UniqueIds.Contains(ItemId))
+			{
+				return false;
+			}
+			UniqueIds.Add(ItemId);
+		}
+		return true;
+	};
+	if (!AreUniqueNonEmptyIds(Snapshot.VehicleIds) || !AreUniqueNonEmptyIds(Snapshot.PropertyIds) ||
+		!AreUniqueNonEmptyIds(Snapshot.ClothingIds) || !Inventory->ReplaceItemsFromServerSnapshot(Snapshot.Inventory))
+	{
+		return false;
+	}
+
+	Cash = Snapshot.Cash;
+	BankBalance = Snapshot.BankBalance;
+	CriminalReputation = Snapshot.CriminalReputation;
+	WantedLevel = Snapshot.WantedLevel;
+	OwnedVehicleIds = Snapshot.VehicleIds;
+	OwnedPropertyIds = Snapshot.PropertyIds;
+	OwnedClothingIds = Snapshot.ClothingIds;
+	PersistenceRevision = Revision;
+	PersistenceAccountId = AccountId;
+	bPersistentProfileLoaded = true;
+	bPersistentLoadInFlight = false;
+	bEconomyReady = true;
+	if (WantedLevel > 0)
+	{
+		ScheduleWantedDecay();
+	}
+	ForceNetUpdate();
+	return true;
+}
+
+void AAtlantaEconomyPlayerState::MarkNewPersistentAccount(const FString& AccountId)
+{
+	if (!HasAuthority() || AccountId.IsEmpty() || AccountId.Len() > 128)
+	{
+		return;
+	}
+	PersistenceAccountId = AccountId;
+	PersistenceRevision = 0;
+	bPersistentProfileLoaded = true;
+	bPersistentLoadInFlight = false;
+	bEconomyReady = true;
+}
+
+bool AAtlantaEconomyPlayerState::BeginPersistentLoad(const FString& AccountId)
+{
+	if (!HasAuthority() || AccountId.IsEmpty() || AccountId.Len() > 128 || bPersistentLoadInFlight || bPersistentProfileLoaded)
+	{
+		return false;
+	}
+	PersistenceAccountId = AccountId;
+	bPersistentLoadInFlight = true;
+	bEconomyReady = false;
+	return true;
+}
+
+void AAtlantaEconomyPlayerState::FailPersistentLoad()
+{
+	if (HasAuthority())
+	{
+		bPersistentLoadInFlight = false;
+		bEconomyReady = false;
+	}
+}
+
+bool AAtlantaEconomyPlayerState::BeginPersistentSave()
+{
+	if (!HasAuthority() || !bPersistentProfileLoaded || bPersistentSaveInFlight || PersistenceAccountId.IsEmpty())
+	{
+		return false;
+	}
+	bPersistentSaveInFlight = true;
+	return true;
+}
+
+void AAtlantaEconomyPlayerState::CompletePersistentSave(int64 NewRevision)
+{
+	if (HasAuthority())
+	{
+		if (NewRevision > PersistenceRevision)
+		{
+			PersistenceRevision = NewRevision;
+		}
+		bPersistentSaveInFlight = false;
+		bEconomyReady = true;
+	}
+}
+
+void AAtlantaEconomyPlayerState::FailPersistentSave()
+{
+	if (HasAuthority())
+	{
+		bPersistentSaveInFlight = false;
+		if (bPersistentProfileLoaded)
+		{
+			bEconomyReady = false;
+		}
+	}
+}
+
 bool AAtlantaEconomyPlayerState::PurchaseLifestyleItem(EAtlantaLifestyleCategory Category, FName ItemId, int64 Price)
 {
-	if (!HasAuthority() || ItemId.IsNone() || Price <= 0 || Price > MaxAccountBalance || Price > Cash)
+	if (!HasAuthority() || !bEconomyReady || ItemId.IsNone() || Price <= 0 || Price > MaxAccountBalance || Price > Cash)
 	{
 		return false;
 	}

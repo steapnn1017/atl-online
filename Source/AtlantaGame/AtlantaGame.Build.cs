@@ -23,7 +23,10 @@ public class AtlantaGame : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"AtlantaWorld",
-			"SlateCore"
+			"SlateCore",
+			"HTTP",
+			"Json",
+			"JsonUtilities"
 		});
 	}
 }

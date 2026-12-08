@@ -28,6 +28,7 @@ For how the pieces fit together, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md
 | Doors | `AAtlantaDoor` |
 | HUD layout and colours | `AtlantaUI/Private/Widgets/`, palette in `AtlantaHUDStyle.h` |
 | Server-priced lifestyle offers and owned item IDs | `AAtlantaLifestyleVendor`, `AAtlantaEconomyPlayerState` (`AtlantaEconomy`) |
+| Profile persistence transport | `UAtlantaBackendSubsystem` (server only), ASP.NET service in `Services/AtlantaBackend/` |
 
 Project settings classes keep their defaults in C++ constructors. Put a value in
 `Config/DefaultGame.ini` only when it must differ from the default.
@@ -134,6 +135,8 @@ record the results in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] `AtlantaHurtSelf 200`: the death notice and countdown appear, then you respawn after 5 s
 - [ ] Lifestyle kiosks: each prompt shows the configured item and price; enough cash purchases it once, insufficient cash and duplicate purchases leave the balance unchanged
 - [ ] Two-player lifestyle test: purchase records are owner-only; a second client cannot change an offer price or claim another player's purchase
+- [ ] With local PostgreSQL/API and a trusted online ID, join loads the server profile before economy actions; verify first-create, reconnect, periodic save, logout and stale-write conflict
+- [ ] Backend outage / invalid token: no profile is overwritten and economy actions remain blocked until a valid load/save succeeds
 - [ ] A fall from a parking deck roof damages you
 - [ ] The menu opens and closes with P or Start. Resume and *Quit to desktop* work. Movement is ignored while it is open
 - [ ] Gamepad: every action in the controls table works

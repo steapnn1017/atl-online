@@ -1,10 +1,44 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AtlantaInventoryComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "AtlantaEconomyPlayerState.generated.h"
 
 class UAtlantaInventoryComponent;
+
+USTRUCT()
+struct ATLANTAECONOMY_API FAtlantaPlayerProfileSnapshot
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 SchemaVersion = 1;
+
+	UPROPERTY()
+	int64 Cash = 500;
+
+	UPROPERTY()
+	int64 BankBalance = 0;
+
+	UPROPERTY()
+	int32 CriminalReputation = 0;
+
+	UPROPERTY()
+	uint8 WantedLevel = 0;
+
+	UPROPERTY()
+	TArray<FAtlantaInventoryEntry> Inventory;
+
+	UPROPERTY()
+	TArray<FName> VehicleIds;
+
+	UPROPERTY()
+	TArray<FName> PropertyIds;
+
+	UPROPERTY()
+	TArray<FName> ClothingIds;
+};
 
 UENUM(BlueprintType)
 enum class EAtlantaLifestyleCategory : uint8
@@ -43,6 +77,18 @@ public:
 	const TArray<FName>& GetOwnedVehicleIds() const { return OwnedVehicleIds; }
 	const TArray<FName>& GetOwnedPropertyIds() const { return OwnedPropertyIds; }
 	const TArray<FName>& GetOwnedClothingIds() const { return OwnedClothingIds; }
+	bool CreatePersistenceSnapshot(FAtlantaPlayerProfileSnapshot& OutSnapshot) const;
+	bool ApplyPersistenceSnapshot(const FAtlantaPlayerProfileSnapshot& Snapshot, int64 Revision, const FString& AccountId);
+	void MarkNewPersistentAccount(const FString& AccountId);
+	bool BeginPersistentLoad(const FString& AccountId);
+	void FailPersistentLoad();
+	bool IsPersistentProfileLoaded() const { return bPersistentProfileLoaded; }
+	bool IsEconomyReady() const { return bEconomyReady; }
+	bool BeginPersistentSave();
+	void CompletePersistentSave(int64 NewRevision);
+	void FailPersistentSave();
+	const FString& GetPersistenceAccountId() const { return PersistenceAccountId; }
+	int64 GetPersistenceRevision() const { return PersistenceRevision; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -50,6 +96,12 @@ protected:
 private:
 	void ScheduleWantedDecay();
 	void DecayWantedLevel();
+	bool bPersistentProfileLoaded = false;
+	bool bPersistentSaveInFlight = false;
+	bool bPersistentLoadInFlight = false;
+	bool bEconomyReady = true;
+	FString PersistenceAccountId;
+	int64 PersistenceRevision = 0;
 
 	UPROPERTY(VisibleAnywhere, Category = "Economy")
 	TObjectPtr<UAtlantaInventoryComponent> Inventory;

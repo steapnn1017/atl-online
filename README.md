@@ -3,7 +3,7 @@
 A multiplayer open-world crime sandbox for Windows, set in a fictionalized Atlanta.
 Unreal Engine 5.8 and C++, with a server-authoritative design from the first line of code.
 
-## Status: Phase 4 in progress
+## Status: Phase 5 in progress
 
 | Area | State |
 | --- | --- |
@@ -13,16 +13,20 @@ Unreal Engine 5.8 and C++, with a server-authoritative design from the first lin
 | Downtown district: 3×3 blocks generated at runtime | Written |
 | Interaction framework, with doors as the first interactable | Written, validated on the server |
 | Phase 2 city: larger Downtown, day/night cycle, traffic signals, diner, ambient actors | Code written; Windows build and multiplayer behavior not verified |
-| Phase 3: replicated cash, bank balance, wanted level, reputation and inventory foundation | Code written; not persistent between sessions |
+| Phase 3: replicated cash, bank balance, wanted level, reputation and inventory foundation | Code written; persistence bridge added in Phase 5, still untested |
 | Phase 3: convenience-store register robbery | Server-timed, server payout and cooldown; not yet tested in Unreal |
 | HUD: location, minimap, health, gait, interaction prompt, cash, wanted level, pause menu | Written (Slate) |
-| Phase 4: server-priced vehicle, clothing and property offer kiosks | Written; records ownership only, no vehicle driving / outfit visuals / apartment interior yet |
+| Phase 4: server-priced vehicle, clothing and property offer kiosks | Written; records ownership, no vehicle driving / outfit visuals / apartment interior yet |
+| Phase 5: private ASP.NET Core + PostgreSQL profile service | Written with server token auth, bounded profile validation and revision-safe saves; not yet run |
+| Phase 5: Unreal dedicated-server load/save bridge | Wired to the active Online Subsystem identity; EOS product configuration and Windows testing still open |
 | Windows packaging script, CI validation and release workflows | Written |
 | **Compiled and launched on Windows** | **Not yet.** The code was written on a machine without Unreal Engine. The first Windows build is the open Phase 1 item. See [docs/ROADMAP.md](docs/ROADMAP.md). |
 
 Multiplayer code paths exist (replication, prediction, server RPCs) but **have not been tested**.
-Banking has server-side deposit/withdraw methods but no usable ATM interface yet. There is no
-police AI, gas-station robbery, vehicle theft or persistence yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
+The persistence API and Unreal server bridge are written but **have not been run end to end**;
+EOS identity is not configured. Banking has server-side deposit/withdraw methods but no usable ATM
+interface yet. Police AI, gas-station robbery and vehicle theft remain incomplete. See
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start (Windows)
 
@@ -61,12 +65,14 @@ Source/
   AtlantaUI/                HUD and pause menu (Slate)
   AtlantaEconomy/           Server-owned cash, wanted, reputation, inventory and robbery site
   AtlantaAmbient/           Ambient traffic and pedestrian actors (Phase 2 work in progress)
+Services/AtlantaBackend/   Private ASP.NET Core profile API and PostgreSQL schema
 Tools/
   build-windows.ps1         Compile or package for Win64 (used locally and by CI)
   validate_repo.py          Repository checks that need no engine (used by CI)
   Setup/                    Unreal Python scripts that create required assets
 .github/workflows/          validate.yml (every push), build-windows.yml (self-hosted runner, releases)
 docs/                       Architecture, roadmap and technical risks
+compose.yaml                Local-only backend + PostgreSQL environment (secrets from .env)
 ```
 
 ## Documentation

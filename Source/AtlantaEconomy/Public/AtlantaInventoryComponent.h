@@ -31,6 +31,7 @@ public:
 	bool AddItem(FName ItemId, int32 Quantity);
 	/** Server only. Leaves inventory unchanged if the requested amount is unavailable. */
 	bool RemoveItem(FName ItemId, int32 Quantity);
+	bool ReplaceItemsFromServerSnapshot(const TArray<FAtlantaInventoryEntry>& NewItems);
 	int32 GetItemCount(FName ItemId) const;
 	const TArray<FAtlantaInventoryEntry>& GetItems() const { return Items; }
 

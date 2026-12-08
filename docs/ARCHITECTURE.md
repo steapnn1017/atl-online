@@ -12,6 +12,10 @@ AtlantaWorld            city layout data, runtime generation, doors, sky rig, ci
 AtlantaGame             game mode, player controller, character, movement, health, input, game settings
         ▲
 AtlantaUI               AAtlantaHUD, Slate overlay, minimap, pause menu
+AtlantaEconomy          player finances, inventory, wanted state, ownership and purchases
+AtlantaAmbient          traffic and pedestrian actors
+
+Dedicated game server ── HTTPS + server token ──> AtlantaBackend (.NET 10) ──> PostgreSQL
 ```
 
 | Module | Engine dependencies | Why |
@@ -20,6 +24,8 @@ AtlantaUI               AAtlantaHUD, Slate overlay, minimap, pause menu
 | AtlantaWorld | + DeveloperSettings | `UAtlantaCitySettings` in Project Settings |
 | AtlantaGame | + InputCore, EnhancedInput, DeveloperSettings, SlateCore (private) | Input, `UAtlantaGameSettings`, the UI input mode for the menu |
 | AtlantaUI | + Slate, SlateCore, InputCore (private) | Widgets |
+| AtlantaEconomy | + AtlantaInteraction | Server validated transactions and interactables |
+| AtlantaAmbient | Core engine modules | Traffic and pedestrian simulation actors |
 
 Arrows point from user to dependency. **AtlantaGame does not depend on AtlantaUI.** The game
 mode loads the HUD class from `UAtlantaGameSettings::HUDClass` by path, so the UI can be
@@ -35,8 +41,16 @@ Phase 1 uses only engine modules and two engine plugins:
 - **EnhancedInput**: UE5's standard input system. The legacy input system is deprecated.
 - **PythonScriptPlugin** (editor only): runs `Tools/Setup/*.py`, which creates assets reproducibly instead of committing hand-made binaries.
 
-The specification also names EOS, PostgreSQL and ASP.NET Core. None of them is used yet. They come in
-Phase 5 (online) and each needs its own decision record here.
+Phase 5 adds ASP.NET Core 10 and PostgreSQL through one direct Npgsql 10 package in
+`Services/AtlantaBackend`. ASP.NET Core is the single private API boundary; Unreal clients never
+connect to the database. Npgsql is used directly for the small profile repository so the service
+does not add an ORM or an extra service. The self-hosted Windows game server sends a server-owned
+profile snapshot with a secret read only from its process environment. Secrets never enter the
+project config or the game client.
+
+EOS is not enabled or configured in the project yet. Once the EOS Product User ID is available from
+the active Unreal Online Subsystem, it becomes the account key. That login path still requires the
+Epic Developer Portal product/client setup and a Windows runtime test.
 
 ## Runtime flow
 
@@ -53,6 +67,10 @@ Engine boots → /Engine/Maps/Entry (empty map, listed in UAtlantaCitySettings::
 Player joins → AAtlantaPlayerController → AAtlantaCharacter at a PlayerStart
 Local player → UAtlantaInputSubsystem builds input actions and mappings at runtime
              → AAtlantaHUD adds SAtlantaHUDOverlay and SAtlantaMenu to the viewport
+Server PostLogin → UAtlantaBackendSubsystem loads profile using the Online Subsystem ID
+                 → AAtlantaEconomyPlayerState applies validated state before economy actions
+                 → every 60 s / Logout: server posts a revision-checked snapshot
+                 → AtlantaBackend validates bearer token + bounded payload → PostgreSQL
 ```
 
 ### Why generate the city at runtime
@@ -91,6 +109,12 @@ Server-authoritative. Clients send intentions and the server owns every gameplay
 | Doors | Server | `OpenState` (−1, 0, +1) and `Style` | Animates the swing locally |
 | Menu | Local only | Nothing | Does not pause the world, because the game is online |
 | `AtlantaHurtSelf` cheat | Server RPC, validated, not in Shipping | Through health | Console command |
+| Persistent profile load/save | Game server only, via private HTTPS API and process secret | Revisioned profile snapshot in PostgreSQL | No direct API or database access |
+
+Profile loads lock economy mutations until a valid profile is applied. If a persistence write fails,
+the server pauses new economy mutations and retries the same revision; a conflict cannot overwrite a
+newer snapshot. In sessions without a configured backend or online account ID, the game runs in
+explicitly session-only mode. This is not a substitute for EOS authentication or a tested deployment.
 
 ## Character
 
