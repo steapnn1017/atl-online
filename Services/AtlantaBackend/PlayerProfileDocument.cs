@@ -17,6 +17,9 @@ public sealed record PlayerProfileDocument
     public string[] VehicleIds { get; init; } = [];
     public string[] PropertyIds { get; init; } = [];
     public string[] ClothingIds { get; init; } = [];
+    public string ActiveCriminalContractId { get; init; } = string.Empty;
+    public string ActiveCriminalContrabandItemId { get; init; } = string.Empty;
+    public long LastCriminalContractCompletionUtc { get; init; }
 }
 
 public sealed record SaveProfileRequest(double ExpectedRevision, PlayerProfileDocument? Profile);

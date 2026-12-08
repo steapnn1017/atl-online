@@ -30,6 +30,7 @@ private:
 
 	TSharedPtr<SWidget> PromptWidget;
 	TSharedPtr<SWidget> DeathWidget;
+	TSharedPtr<SWidget> ContractWidget;
 
 	FText StreetText;
 	FText DistrictText;
@@ -41,6 +42,11 @@ private:
 	FText RespawnText;
 	FText CashText;
 	FText WantedText;
+	FText ContractTitle;
+	FText ContractStatusText;
+	FText ContractDestination;
+	FName CachedContractId = NAME_None;
+	int32 CachedContractCooldownSeconds = -1;
 
 	float HealthFraction = 1.f;
 	/** Lags behind health after damage, showing how much was just lost. */
@@ -49,6 +55,8 @@ private:
 
 	bool bPromptVisible = false;
 	float PromptAlpha = 0.f;
+	bool bContractVisible = false;
+	float ContractAlpha = 0.f;
 
 	bool bDead = false;
 	float DeathAlpha = 0.f;

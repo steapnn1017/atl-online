@@ -137,6 +137,9 @@ record the results in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] Two-player lifestyle test: purchase records are owner-only; a second client cannot change an offer price or claim another player's purchase
 - [ ] With local PostgreSQL/API and a trusted online ID, join loads the server profile before economy actions; verify first-create, reconnect, periodic save, logout and stale-write conflict
 - [ ] Backend outage / invalid token: no profile is overwritten and economy actions remain blocked until a valid load/save succeeds
+- [ ] Phase 6 courier contract: pickup adds exactly one `sealed_crate`; only the matching drop-off consumes it and awards the configured server reward once
+- [ ] Contract abuse checks: no active-contract stacking, wrong-contract drop-off, repeated completion, or cooldown bypass after reconnect
+- [ ] Contract persistence: reconnect restores active contract/item and last-completion cooldown; malformed profile is rejected without partial inventory mutation
 - [ ] A fall from a parking deck roof damages you
 - [ ] The menu opens and closes with P or Start. Resume and *Quit to desktop* work. Movement is ignored while it is open
 - [ ] Gamepad: every action in the controls table works

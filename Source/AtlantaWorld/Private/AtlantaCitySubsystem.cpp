@@ -2,6 +2,7 @@
 
 #include "AtlantaCityActor.h"
 #include "AtlantaCitySettings.h"
+#include "AtlantaCriminalContractPoint.h"
 #include "AtlantaEconomyPlayerState.h"
 #include "AtlantaLifestyleVendor.h"
 #include "AtlantaSkyRig.h"
@@ -94,6 +95,7 @@ void UAtlantaCitySubsystem::EnsureCityBuilt()
 		SpawnPlayerStarts(*MyWorld);
 		SpawnClock(*MyWorld);
 		SpawnLifestyleVendors(*MyWorld);
+		SpawnCriminalContractPoints(*MyWorld);
 	}
 	if (!bDedicatedServer)
 	{
@@ -168,6 +170,70 @@ void UAtlantaCitySubsystem::SpawnLifestyleVendors(UWorld& TargetWorld) const
 		FText::FromString(TEXT("Peach State jacket")), 350);
 	SpawnVendor(PlazaEdge, EAtlantaLifestyleCategory::Property, TEXT("downtown_studio_01"),
 		FText::FromString(TEXT("Downtown studio")), 40000);
+}
+
+void UAtlantaCitySubsystem::SpawnCriminalContractPoints(UWorld& TargetWorld) const
+{
+	const UAtlantaCitySettings* CitySettings = GetDefault<UAtlantaCitySettings>();
+	TSet<FName> SpawnedContractIds;
+	const auto IsSafeContractIdentifier = [](const FName Identifier)
+	{
+		if (Identifier.IsNone())
+		{
+			return false;
+		}
+		const FString IdentifierText = Identifier.ToString();
+		if (IdentifierText.IsEmpty() || IdentifierText.Len() > 64)
+		{
+			return false;
+		}
+		for (const TCHAR Character : IdentifierText)
+		{
+			const bool bAllowed = (Character >= TEXT('A') && Character <= TEXT('Z')) ||
+				(Character >= TEXT('a') && Character <= TEXT('z')) ||
+				(Character >= TEXT('0') && Character <= TEXT('9')) ||
+				Character == TEXT('_') || Character == TEXT('-') || Character == TEXT('.');
+			if (!bAllowed)
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	for (const FAtlantaCriminalContractDefinition& ContractDefinition : CitySettings->CriminalContracts)
+	{
+		if (!IsSafeContractIdentifier(ContractDefinition.ContractId) ||
+			!IsSafeContractIdentifier(ContractDefinition.ContrabandItemId) ||
+			SpawnedContractIds.Contains(ContractDefinition.ContractId) ||
+			ContractDefinition.DisplayName.IsEmpty() || ContractDefinition.CashReward <= 0 ||
+			ContractDefinition.ReputationReward <= 0 || ContractDefinition.RequiredReputation < 0 ||
+			ContractDefinition.WantedLevel > 5)
+		{
+			UE_LOG(LogAtlantaWorld, Warning, TEXT("Skipping invalid criminal contract configuration '%s'."),
+				*ContractDefinition.ContractId.ToString());
+			continue;
+		}
+		SpawnedContractIds.Add(ContractDefinition.ContractId);
+
+		const auto SpawnPoint = [&TargetWorld, &ContractDefinition](const FVector& Location, const bool bDropOff)
+		{
+			const FTransform PointTransform(FRotator::ZeroRotator, Location);
+			AAtlantaCriminalContractPoint* ContractPoint = TargetWorld.SpawnActorDeferred<AAtlantaCriminalContractPoint>(
+				AAtlantaCriminalContractPoint::StaticClass(), PointTransform, nullptr, nullptr,
+				ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (ContractPoint)
+			{
+				ContractPoint->ConfigureContract(ContractDefinition.ContractId, ContractDefinition.ContrabandItemId,
+					ContractDefinition.DisplayName, ContractDefinition.RequiredReputation,
+					ContractDefinition.CashReward, ContractDefinition.ReputationReward,
+					ContractDefinition.WantedLevel, bDropOff);
+				ContractPoint->FinishSpawning(PointTransform);
+			}
+		};
+
+		SpawnPoint(ContractDefinition.PickupLocation, false);
+		SpawnPoint(ContractDefinition.DropOffLocation, true);
+	}
 }
 
 void UAtlantaCitySubsystem::RegisterClock(AAtlantaWorldClock* InClock)

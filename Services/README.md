@@ -38,7 +38,9 @@ dotnet build Services/AtlantaBackend/AtlantaBackend.csproj --configuration Relea
 - `PUT /internal/v1/profiles/{accountId}` creates at expected revision `0`, or updates only when
   `expectedRevision` matches. A stale write returns 409 and never overwrites newer data.
 - The persisted schema starts at version 1. Balances, wanted level, reputation, stack sizes, IDs,
-  duplicate entries and collection sizes are bounded before storage.
+  duplicate entries and collection sizes are bounded before storage. Active criminal contract ID,
+  its required contraband item and the last completion UTC timestamp are stored in the same profile;
+  missing fields in older profile JSON use empty/zero defaults.
 
 Set these variables on the **game server process only**:
 

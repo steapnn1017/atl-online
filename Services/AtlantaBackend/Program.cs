@@ -132,13 +132,20 @@ internal static partial class Program
 
     private static bool IsValidAccountId(string accountId) => AccountIdPattern.IsMatch(accountId);
 
+    private static bool HasProfileIdentifier(string? identifier) =>
+        !string.IsNullOrWhiteSpace(identifier) && !identifier.Equals("None", StringComparison.OrdinalIgnoreCase);
+
     private static bool IsValidProfile(PlayerProfileDocument profile)
     {
         if (profile.SchemaVersion != 1 || profile.Cash is < 0 or > MaximumBalance ||
             profile.BankBalance is < 0 or > MaximumBalance || profile.CriminalReputation < 0 ||
             profile.WantedLevel > 5 || profile.Inventory is null || profile.VehicleIds is null ||
             profile.PropertyIds is null || profile.ClothingIds is null || profile.Inventory.Length > 256 ||
-            profile.VehicleIds.Length > 256 || profile.PropertyIds.Length > 256 || profile.ClothingIds.Length > 256)
+            profile.VehicleIds.Length > 256 || profile.PropertyIds.Length > 256 || profile.ClothingIds.Length > 256 ||
+            profile.LastCriminalContractCompletionUtc is < 0 or > 4_102_444_800L ||
+            (HasProfileIdentifier(profile.ActiveCriminalContractId) && !IsValidItemId(profile.ActiveCriminalContractId)) ||
+            (HasProfileIdentifier(profile.ActiveCriminalContrabandItemId) && !IsValidItemId(profile.ActiveCriminalContrabandItemId)) ||
+            (HasProfileIdentifier(profile.ActiveCriminalContractId) != HasProfileIdentifier(profile.ActiveCriminalContrabandItemId)))
         {
             return false;
         }
@@ -150,6 +157,12 @@ internal static partial class Program
             {
                 return false;
             }
+        }
+
+        if (HasProfileIdentifier(profile.ActiveCriminalContractId) &&
+            !profile.Inventory.Any(stack => string.Equals(stack.ItemId, profile.ActiveCriminalContrabandItemId, StringComparison.Ordinal)))
+        {
+            return false;
         }
 
         return AreUniqueValidIds(profile.VehicleIds) && AreUniqueValidIds(profile.PropertyIds) && AreUniqueValidIds(profile.ClothingIds);

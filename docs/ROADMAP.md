@@ -85,9 +85,21 @@ service token and never connects to PostgreSQL. Local Docker Compose publishes o
 loopback and does not publish the database port. Production requires TLS, secrets from a server
 secret manager, a least-privilege database role and a source-built Unreal dedicated-server runner.
 
-## Phase 6: Criminal progression
+## Phase 6: Criminal progression (in progress)
 
-Contraband, the black market, criminal reputation, businesses, advanced robbery locations and smarter police AI.
+| Feature | State |
+| --- | --- |
+| Configured contract pickup/drop-off actors, including a sealed-case delivery | Code written; end-to-end Unreal test open |
+| Fictional contraband item in the replicated inventory | `sealed_crate` granted/consumed server-side; persisted through profile API |
+| Server-set cash, reputation and wanted reward | Code written; applied with item consumption in one server transaction |
+| Per-player 5-minute contract cooldown and active objective in HUD | Stored in profile and shown in Slate; not yet load-tested |
+| Multiple contract tiers/catalog data assets and black-market trading | Not implemented |
+| Criminal business ownership and production/supply loops | Not implemented |
+| Advanced robbery locations and police investigation/AI | Not implemented |
+
+The initial contract is intentionally a small vertical slice. It must pass Windows multiplayer,
+reconnect, duplicate-interaction, profile-outage and cooldown tests before adding higher-value
+contracts or passive income.
 
 ## Phase 7: Polish
 

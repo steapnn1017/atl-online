@@ -98,6 +98,10 @@ The game server uses its active Unreal Online Subsystem ID. EOS is not configure
 yet, so cross-session persistence requires EOS product/client setup and a Windows test before it is
 available to players.
 
+Criminal contract pickup/drop-off pairs are configured in *Project Settings → Game → Atlanta City →
+Criminal Progression*. Keep contract IDs and contraband item IDs unique and ASCII alphanumeric with
+`_`, `-` or `.` separators. The server validates these identifiers before spawning the points.
+
 ## Running
 
 ### In the editor

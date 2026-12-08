@@ -62,6 +62,7 @@ private:
 	void SpawnSkyRig(UWorld& TargetWorld);
 	void SpawnClock(UWorld& TargetWorld);
 	void SpawnLifestyleVendors(UWorld& TargetWorld) const;
+	void SpawnCriminalContractPoints(UWorld& TargetWorld) const;
 
 	FAtlantaCityLayout CityLayout;
 	FAtlantaMinimapData MinimapData;

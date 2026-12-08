@@ -110,11 +110,19 @@ Server-authoritative. Clients send intentions and the server owns every gameplay
 | Menu | Local only | Nothing | Does not pause the world, because the game is online |
 | `AtlantaHurtSelf` cheat | Server RPC, validated, not in Shipping | Through health | Console command |
 | Persistent profile load/save | Game server only, via private HTTPS API and process secret | Revisioned profile snapshot in PostgreSQL | No direct API or database access |
+| Criminal delivery contract | Server spawned pickup/drop-off actors; PlayerState validates item, cooldown and rewards | Active contract and completion UTC persisted with profile | Client only sends an interaction intent |
 
 Profile loads lock economy mutations until a valid profile is applied. If a persistence write fails,
 the server pauses new economy mutations and retries the same revision; a conflict cannot overwrite a
 newer snapshot. In sessions without a configured backend or online account ID, the game runs in
 explicitly session-only mode. This is not a substitute for EOS authentication or a tested deployment.
+
+Phase 6 contract pairs are configured in Atlanta City project settings. The starter entry uses a
+fictional `sealed_crate` inventory item. Pickup sets the active contract and adds the item; the
+matching drop-off consumes it and awards the configured server values. Completion stores a
+five-minute per-player cooldown in the profile.
+Only one active contract is supported in this slice. New contract catalogs, business ownership and
+police response remain separate work; a client cannot report a reward or choose an item ID.
 
 ## Character
 

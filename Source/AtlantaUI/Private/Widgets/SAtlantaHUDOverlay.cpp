@@ -1,6 +1,7 @@
 #include "Widgets/SAtlantaHUDOverlay.h"
 
 #include "AtlantaCitySubsystem.h"
+#include "AtlantaCitySettings.h"
 #include "AtlantaEconomyPlayerState.h"
 #include "AtlantaHUDStyle.h"
 #include "AtlantaInteractableComponent.h"
@@ -139,7 +140,7 @@ void SAtlantaHUDOverlay::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Right)
 		.VAlign(VAlign_Top)
-		.Padding(32.f)
+		.Padding(32.f, 32.f, 32.f, 0.f)
 		[
 			SNew(SBorder)
 			.BorderImage(AtlantaHUDStyle::PanelBrush())
@@ -164,6 +165,53 @@ void SAtlantaHUDOverlay::Construct(const FArguments& InArgs)
 					.Text_Lambda([this] { return WantedText; })
 					.Font(AtlantaHUDStyle::Font("Mono", 15.f))
 					.ColorAndOpacity(AtlantaHUDStyle::Bone)
+				]
+			]
+		]
+
+		// Objective panel sits below the economy strip and only appears while a delivery is active.
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Top)
+		.Padding(32.f, 88.f, 32.f, 0.f)
+		[
+			SAssignNew(ContractWidget, SBorder)
+			.BorderImage(AtlantaHUDStyle::PanelBrush())
+			.Padding(FMargin(13.f, 10.f))
+			.Visibility_Lambda([this] { return ContractAlpha > 0.01f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			[
+				SNew(SBox)
+				.WidthOverride(248.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return ContractStatusText; })
+						.Font(AtlantaHUDStyle::LabelFont(9.f))
+						.ColorAndOpacity(AtlantaHUDStyle::Muted)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(0.f, 5.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return ContractTitle; })
+						.Font(AtlantaHUDStyle::Font("Bold", 14.f))
+						.ColorAndOpacity(AtlantaHUDStyle::Bone)
+						.AutoWrapText(true)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(0.f, 4.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return ContractDestination; })
+						.Font(AtlantaHUDStyle::Font("Regular", 11.f))
+						.ColorAndOpacity(AtlantaHUDStyle::Muted)
+						.AutoWrapText(true)
+					]
 				]
 			]
 		]
@@ -311,6 +359,7 @@ void SAtlantaHUDOverlay::Construct(const FArguments& InArgs)
 
 	PromptWidget->SetRenderOpacity(0.f);
 	DeathWidget->SetRenderOpacity(0.f);
+	ContractWidget->SetRenderOpacity(0.f);
 }
 
 void SAtlantaHUDOverlay::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
@@ -328,8 +377,10 @@ void SAtlantaHUDOverlay::ReadGameState()
 	if (!PlayerCharacter)
 	{
 		bPromptVisible = false;
+		bContractVisible = false;
 		return;
 	}
+	bContractVisible = false;
 	if (const AAtlantaEconomyPlayerState* Economy = Controller ? Cast<AAtlantaEconomyPlayerState>(Controller->PlayerState) : nullptr)
 	{
 		CashText = FText::FromString(FString::Printf(TEXT("$%lld"), Economy->GetCash()));
@@ -340,6 +391,55 @@ void SAtlantaHUDOverlay::ReadGameState()
 			WantedString.AppendChar(StarIndex < WantedStars ? TCHAR(0x2605) : TCHAR(0x2606));
 		}
 		WantedText = FText::FromString(WantedString);
+
+		const FName ActiveContractId = Economy->GetActiveCriminalContractId();
+		const int32 CooldownSeconds = Economy->GetCriminalContractCooldownRemainingSeconds();
+		bContractVisible = !ActiveContractId.IsNone() || CooldownSeconds > 0;
+		if (!ActiveContractId.IsNone())
+		{
+			ContractStatusText = LOCTEXT("ActiveContractLabel", "ACTIVE CONTRACT");
+			CachedContractCooldownSeconds = -1;
+			if (CachedContractId != ActiveContractId)
+			{
+				ContractTitle = LOCTEXT("UnknownActiveContract", "Delivery in progress");
+				ContractDestination = LOCTEXT("UnknownContractDestination", "Reach the courier handoff");
+				const UAtlantaCitySettings* CitySettings = GetDefault<UAtlantaCitySettings>();
+				for (const FAtlantaCriminalContractDefinition& ContractDefinition : CitySettings->CriminalContracts)
+				{
+					if (ContractDefinition.ContractId == ActiveContractId)
+					{
+						ContractTitle = ContractDefinition.DisplayName;
+						const UAtlantaCitySubsystem* ActiveCity = UAtlantaCitySubsystem::Get(Controller);
+						const FAtlantaLocationInfo Destination = ActiveCity
+							? ActiveCity->DescribeLocation(ContractDefinition.DropOffLocation)
+							: FAtlantaLocationInfo();
+						ContractDestination = FText::Format(LOCTEXT("ContractDestinationFormat", "HANDOFF  /  {0} · {1}"),
+							Destination.Street, Destination.District);
+						break;
+					}
+				}
+				CachedContractId = ActiveContractId;
+			}
+		}
+		else if (CooldownSeconds > 0)
+		{
+			ContractStatusText = LOCTEXT("ContractCooldownLabel", "COURIER NETWORK COOLDOWN");
+			CachedContractId = NAME_None;
+			if (CachedContractCooldownSeconds != CooldownSeconds)
+			{
+				ContractTitle = LOCTEXT("ContractCooldownTitle", "Let things cool down");
+				const int32 MinutesRemaining = CooldownSeconds / 60;
+				const int32 SecondsRemaining = CooldownSeconds % 60;
+				ContractDestination = FText::Format(LOCTEXT("ContractCooldownTime", "NEXT RUN IN  {0}:{1}"),
+					FText::AsNumber(MinutesRemaining), FText::FromString(FString::Printf(TEXT("%02d"), SecondsRemaining)));
+				CachedContractCooldownSeconds = CooldownSeconds;
+			}
+		}
+		else
+		{
+			CachedContractId = NAME_None;
+			CachedContractCooldownSeconds = -1;
+		}
 	}
 
 	const UAtlantaHealthComponent* Health = PlayerCharacter->GetHealthComponent();
@@ -415,9 +515,11 @@ void SAtlantaHUDOverlay::Animate(float DeltaSeconds)
 	// leaves twice as fast; the death notice fades in over about 250 ms.
 	PromptAlpha = FMath::FInterpTo(PromptAlpha, bPromptVisible ? 1.f : 0.f, DeltaSeconds, bPromptVisible ? 20.f : 40.f);
 	DeathAlpha = FMath::FInterpTo(DeathAlpha, bDead ? 1.f : 0.f, DeltaSeconds, bDead ? 12.f : 40.f);
+	ContractAlpha = FMath::FInterpTo(ContractAlpha, bContractVisible ? 1.f : 0.f, DeltaSeconds, bContractVisible ? 12.f : 20.f);
 
 	PromptWidget->SetRenderOpacity(PromptAlpha);
 	DeathWidget->SetRenderOpacity(DeathAlpha);
+	ContractWidget->SetRenderOpacity(ContractAlpha);
 }
 
 #undef LOCTEXT_NAMESPACE

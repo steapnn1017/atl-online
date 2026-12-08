@@ -38,6 +38,15 @@ struct ATLANTAECONOMY_API FAtlantaPlayerProfileSnapshot
 
 	UPROPERTY()
 	TArray<FName> ClothingIds;
+
+	UPROPERTY()
+	FName ActiveCriminalContractId = NAME_None;
+
+	UPROPERTY()
+	FName ActiveCriminalContrabandItemId = NAME_None;
+
+	UPROPERTY()
+	int64 LastCriminalContractCompletionUtc = 0;
 };
 
 UENUM(BlueprintType)
@@ -68,6 +77,10 @@ public:
 	void AddCriminalReputation(int32 Amount);
 	void RaiseWantedLevel(uint8 MinimumLevel);
 	bool PurchaseLifestyleItem(EAtlantaLifestyleCategory Category, FName ItemId, int64 Price);
+	bool AcceptCriminalContract(FName ContractId, FName ContrabandItemId, int32 RequiredReputation);
+	bool CompleteCriminalContract(FName ContractId, FName ContrabandItemId, int64 CashReward, int32 ReputationReward, uint8 WantedLevel);
+	FName GetActiveCriminalContractId() const { return ActiveCriminalContractId; }
+	int32 GetCriminalContractCooldownRemainingSeconds() const;
 
 	int64 GetCash() const { return Cash; }
 	int64 GetBankBalance() const { return BankBalance; }
@@ -126,6 +139,15 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<FName> OwnedClothingIds;
+
+	UPROPERTY(Replicated)
+	FName ActiveCriminalContractId = NAME_None;
+
+	UPROPERTY(Replicated)
+	FName ActiveCriminalContrabandItemId = NAME_None;
+
+	UPROPERTY(Replicated)
+	int64 LastCriminalContractCompletionUtc = 0;
 
 	FTimerHandle WantedDecayTimer;
 };

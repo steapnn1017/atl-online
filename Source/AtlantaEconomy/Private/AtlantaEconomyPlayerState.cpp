@@ -3,6 +3,7 @@
 #include "AtlantaEconomyLog.h"
 #include "AtlantaInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "Misc/DateTime.h"
 #include "TimerManager.h"
 
 namespace
@@ -10,6 +11,8 @@ namespace
 	constexpr int64 MaxAccountBalance = 2'000'000'000;
 	constexpr uint8 MaxWantedLevel = 5;
 	constexpr float WantedDecayIntervalSeconds = 45.f;
+	constexpr int64 CriminalContractCooldownSeconds = 300;
+	constexpr int64 MaximumProfileTimestampUtc = 4'102'444'800;
 }
 
 AAtlantaEconomyPlayerState::AAtlantaEconomyPlayerState()
@@ -37,6 +40,9 @@ void AAtlantaEconomyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProp
 	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, OwnedVehicleIds, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, OwnedPropertyIds, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, OwnedClothingIds, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, ActiveCriminalContractId, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, ActiveCriminalContrabandItemId, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, LastCriminalContractCompletionUtc, COND_OwnerOnly);
 }
 
 bool AAtlantaEconomyPlayerState::AddCash(int64 Amount)
@@ -113,6 +119,9 @@ bool AAtlantaEconomyPlayerState::CreatePersistenceSnapshot(FAtlantaPlayerProfile
 	OutSnapshot.VehicleIds = OwnedVehicleIds;
 	OutSnapshot.PropertyIds = OwnedPropertyIds;
 	OutSnapshot.ClothingIds = OwnedClothingIds;
+	OutSnapshot.ActiveCriminalContractId = ActiveCriminalContractId;
+	OutSnapshot.ActiveCriminalContrabandItemId = ActiveCriminalContrabandItemId;
+	OutSnapshot.LastCriminalContractCompletionUtc = LastCriminalContractCompletionUtc;
 	return true;
 }
 
@@ -121,6 +130,7 @@ bool AAtlantaEconomyPlayerState::ApplyPersistenceSnapshot(const FAtlantaPlayerPr
 	if (!HasAuthority() || AccountId.IsEmpty() || AccountId.Len() > 128 || !Inventory || Snapshot.SchemaVersion != 1 || Revision < 1 ||
 		Snapshot.Cash < 0 || Snapshot.Cash > MaxAccountBalance || Snapshot.BankBalance < 0 ||
 		Snapshot.BankBalance > MaxAccountBalance || Snapshot.CriminalReputation < 0 || Snapshot.WantedLevel > MaxWantedLevel ||
+		Snapshot.LastCriminalContractCompletionUtc < 0 || Snapshot.LastCriminalContractCompletionUtc > MaximumProfileTimestampUtc ||
 		Snapshot.VehicleIds.Num() > 256 || Snapshot.PropertyIds.Num() > 256 || Snapshot.ClothingIds.Num() > 256)
 	{
 		return false;
@@ -139,8 +149,17 @@ bool AAtlantaEconomyPlayerState::ApplyPersistenceSnapshot(const FAtlantaPlayerPr
 		}
 		return true;
 	};
+	const bool bHasRequiredContraband = Snapshot.Inventory.ContainsByPredicate([&Snapshot](const FAtlantaInventoryEntry& Entry)
+	{
+		return Entry.ItemId == Snapshot.ActiveCriminalContrabandItemId && Entry.Quantity >= 1;
+	});
+	const bool bHasConsistentActiveContract = Snapshot.ActiveCriminalContractId.IsNone()
+		? Snapshot.ActiveCriminalContrabandItemId.IsNone()
+		: !Snapshot.ActiveCriminalContrabandItemId.IsNone() && bHasRequiredContraband;
 	if (!AreUniqueNonEmptyIds(Snapshot.VehicleIds) || !AreUniqueNonEmptyIds(Snapshot.PropertyIds) ||
-		!AreUniqueNonEmptyIds(Snapshot.ClothingIds) || !Inventory->ReplaceItemsFromServerSnapshot(Snapshot.Inventory))
+		!AreUniqueNonEmptyIds(Snapshot.ClothingIds) ||
+		!bHasConsistentActiveContract ||
+		!Inventory->ReplaceItemsFromServerSnapshot(Snapshot.Inventory))
 	{
 		return false;
 	}
@@ -152,6 +171,9 @@ bool AAtlantaEconomyPlayerState::ApplyPersistenceSnapshot(const FAtlantaPlayerPr
 	OwnedVehicleIds = Snapshot.VehicleIds;
 	OwnedPropertyIds = Snapshot.PropertyIds;
 	OwnedClothingIds = Snapshot.ClothingIds;
+	ActiveCriminalContractId = Snapshot.ActiveCriminalContractId;
+	ActiveCriminalContrabandItemId = Snapshot.ActiveCriminalContrabandItemId;
+	LastCriminalContractCompletionUtc = Snapshot.LastCriminalContractCompletionUtc;
 	PersistenceRevision = Revision;
 	PersistenceAccountId = AccountId;
 	bPersistentProfileLoaded = true;
@@ -165,6 +187,64 @@ bool AAtlantaEconomyPlayerState::ApplyPersistenceSnapshot(const FAtlantaPlayerPr
 	return true;
 }
 
+bool AAtlantaEconomyPlayerState::AcceptCriminalContract(FName ContractId, FName ContrabandItemId, int32 RequiredReputation)
+{
+	if (!HasAuthority() || !bEconomyReady || ContractId.IsNone() || ContrabandItemId.IsNone() ||
+		RequiredReputation < 0 || CriminalReputation < RequiredReputation || !ActiveCriminalContractId.IsNone() ||
+		GetCriminalContractCooldownRemainingSeconds() > 0 || !Inventory || !Inventory->AddItem(ContrabandItemId, 1))
+	{
+		return false;
+	}
+	ActiveCriminalContractId = ContractId;
+	ActiveCriminalContrabandItemId = ContrabandItemId;
+	ForceNetUpdate();
+	return true;
+}
+
+bool AAtlantaEconomyPlayerState::CompleteCriminalContract(FName ContractId, FName ContrabandItemId,
+	int64 CashReward, int32 ReputationReward, uint8 NewWantedLevel)
+{
+	if (!HasAuthority() || !bEconomyReady || ContractId.IsNone() || ActiveCriminalContractId != ContractId ||
+		ActiveCriminalContrabandItemId != ContrabandItemId ||
+		ContrabandItemId.IsNone() || CashReward <= 0 || CashReward > MaxAccountBalance ||
+		Cash > MaxAccountBalance - CashReward || ReputationReward <= 0 ||
+		CriminalReputation > MAX_int32 - ReputationReward || NewWantedLevel > MaxWantedLevel || !Inventory ||
+		Inventory->GetItemCount(ContrabandItemId) < 1)
+	{
+		return false;
+	}
+
+	if (!Inventory->RemoveItem(ContrabandItemId, 1))
+	{
+		return false;
+	}
+	Cash += CashReward;
+	CriminalReputation += ReputationReward;
+	WantedLevel = FMath::Max(WantedLevel, NewWantedLevel);
+	ActiveCriminalContractId = NAME_None;
+	ActiveCriminalContrabandItemId = NAME_None;
+	LastCriminalContractCompletionUtc = FDateTime::UtcNow().ToUnixTimestamp();
+	if (WantedLevel > 0)
+	{
+		ScheduleWantedDecay();
+	}
+	ForceNetUpdate();
+	UE_LOG(LogAtlantaEconomy, Log, TEXT("Criminal contract paid: player=%s contract=%s cash=%lld rep=%d wanted=%d"),
+		*GetPlayerName(), *ContractId.ToString(), CashReward, ReputationReward, WantedLevel);
+	return true;
+}
+
+int32 AAtlantaEconomyPlayerState::GetCriminalContractCooldownRemainingSeconds() const
+{
+	if (LastCriminalContractCompletionUtc <= 0)
+	{
+		return 0;
+	}
+	const int64 CurrentTimeUtc = FDateTime::UtcNow().ToUnixTimestamp();
+	const int64 CooldownEndUtc = LastCriminalContractCompletionUtc + CriminalContractCooldownSeconds;
+	return static_cast<int32>(FMath::Clamp<int64>(CooldownEndUtc - CurrentTimeUtc, 0, CriminalContractCooldownSeconds));
+}
+
 void AAtlantaEconomyPlayerState::MarkNewPersistentAccount(const FString& AccountId)
 {
 	if (!HasAuthority() || AccountId.IsEmpty() || AccountId.Len() > 128)
@@ -173,6 +253,9 @@ void AAtlantaEconomyPlayerState::MarkNewPersistentAccount(const FString& Account
 	}
 	PersistenceAccountId = AccountId;
 	PersistenceRevision = 0;
+	LastCriminalContractCompletionUtc = 0;
+	ActiveCriminalContractId = NAME_None;
+	ActiveCriminalContrabandItemId = NAME_None;
 	bPersistentProfileLoaded = true;
 	bPersistentLoadInFlight = false;
 	bEconomyReady = true;
