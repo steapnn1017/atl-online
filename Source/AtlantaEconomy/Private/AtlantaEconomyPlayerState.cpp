@@ -34,6 +34,9 @@ void AAtlantaEconomyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProp
 	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, BankBalance, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, CriminalReputation, COND_OwnerOnly);
 	DOREPLIFETIME(AAtlantaEconomyPlayerState, WantedLevel);
+	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, OwnedVehicleIds, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, OwnedPropertyIds, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AAtlantaEconomyPlayerState, OwnedClothingIds, COND_OwnerOnly);
 }
 
 bool AAtlantaEconomyPlayerState::AddCash(int64 Amount)
@@ -93,6 +96,42 @@ void AAtlantaEconomyPlayerState::RaiseWantedLevel(uint8 MinimumLevel)
 	WantedLevel = FMath::Max(WantedLevel, FMath::Min(MinimumLevel, MaxWantedLevel));
 	ForceNetUpdate();
 	ScheduleWantedDecay();
+}
+
+bool AAtlantaEconomyPlayerState::PurchaseLifestyleItem(EAtlantaLifestyleCategory Category, FName ItemId, int64 Price)
+{
+	if (!HasAuthority() || ItemId.IsNone() || Price <= 0 || Price > MaxAccountBalance || Price > Cash)
+	{
+		return false;
+	}
+
+	TArray<FName>* OwnershipList = nullptr;
+	switch (Category)
+	{
+	case EAtlantaLifestyleCategory::Vehicle:
+		OwnershipList = &OwnedVehicleIds;
+		break;
+	case EAtlantaLifestyleCategory::Property:
+		OwnershipList = &OwnedPropertyIds;
+		break;
+	case EAtlantaLifestyleCategory::Clothing:
+		OwnershipList = &OwnedClothingIds;
+		break;
+	default:
+		return false;
+	}
+
+	if (!OwnershipList || OwnershipList->Contains(ItemId))
+	{
+		return false;
+	}
+
+	Cash -= Price;
+	OwnershipList->Add(ItemId);
+	ForceNetUpdate();
+	UE_LOG(LogAtlantaEconomy, Log, TEXT("Lifestyle purchase: player=%s category=%d item=%s price=%lld balance=%lld"),
+		*GetPlayerName(), static_cast<int32>(Category), *ItemId.ToString(), Price, Cash);
+	return true;
 }
 
 void AAtlantaEconomyPlayerState::ScheduleWantedDecay()

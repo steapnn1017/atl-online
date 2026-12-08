@@ -3,7 +3,7 @@
 A multiplayer open-world crime sandbox for Windows, set in a fictionalized Atlanta.
 Unreal Engine 5.8 and C++, with a server-authoritative design from the first line of code.
 
-## Status: Phase 3 in progress
+## Status: Phase 4 in progress
 
 | Area | State |
 | --- | --- |
@@ -16,6 +16,7 @@ Unreal Engine 5.8 and C++, with a server-authoritative design from the first lin
 | Phase 3: replicated cash, bank balance, wanted level, reputation and inventory foundation | Code written; not persistent between sessions |
 | Phase 3: convenience-store register robbery | Server-timed, server payout and cooldown; not yet tested in Unreal |
 | HUD: location, minimap, health, gait, interaction prompt, cash, wanted level, pause menu | Written (Slate) |
+| Phase 4: server-priced vehicle, clothing and property offer kiosks | Written; records ownership only, no vehicle driving / outfit visuals / apartment interior yet |
 | Windows packaging script, CI validation and release workflows | Written |
 | **Compiled and launched on Windows** | **Not yet.** The code was written on a machine without Unreal Engine. The first Windows build is the open Phase 1 item. See [docs/ROADMAP.md](docs/ROADMAP.md). |
 

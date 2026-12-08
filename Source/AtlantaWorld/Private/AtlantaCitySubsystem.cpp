@@ -2,6 +2,8 @@
 
 #include "AtlantaCityActor.h"
 #include "AtlantaCitySettings.h"
+#include "AtlantaEconomyPlayerState.h"
+#include "AtlantaLifestyleVendor.h"
 #include "AtlantaSkyRig.h"
 #include "AtlantaWorldClock.h"
 #include "AtlantaWorldLog.h"
@@ -91,6 +93,7 @@ void UAtlantaCitySubsystem::EnsureCityBuilt()
 	{
 		SpawnPlayerStarts(*MyWorld);
 		SpawnClock(*MyWorld);
+		SpawnLifestyleVendors(*MyWorld);
 	}
 	if (!bDedicatedServer)
 	{
@@ -137,6 +140,34 @@ void UAtlantaCitySubsystem::SpawnClock(UWorld& TargetWorld)
 	{
 		UE_LOG(LogAtlantaWorld, Error, TEXT("Could not spawn the world clock; time of day stays at the configured start."));
 	}
+}
+
+void UAtlantaCitySubsystem::SpawnLifestyleVendors(UWorld& TargetWorld) const
+{
+	const FVector2D ParkingLotCenter = CityLayout.GetBlockCenter(0, 3) + FVector2D(-1800.0, 0.0);
+	const FVector2D ShopFront = CityLayout.GetBlockCenter(1, 0) + FVector2D(1450.0, 3100.0);
+	const FVector2D PlazaEdge = CityLayout.GetBlockCenter(0, 1) + FVector2D(3500.0, 0.0);
+
+	const auto SpawnVendor = [&TargetWorld](const FVector2D& XY, EAtlantaLifestyleCategory Category,
+		FName ItemId, const FText& DisplayName, int64 Price)
+	{
+		const FTransform VendorTransform(FRotator(0.f, 90.f, 0.f), FVector(XY, 115.0));
+		AAtlantaLifestyleVendor* Vendor = TargetWorld.SpawnActorDeferred<AAtlantaLifestyleVendor>(
+			AAtlantaLifestyleVendor::StaticClass(), VendorTransform, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (Vendor)
+		{
+			Vendor->ConfigureOffer(Category, ItemId, DisplayName, Price);
+			Vendor->FinishSpawning(VendorTransform);
+		}
+	};
+
+	SpawnVendor(ParkingLotCenter, EAtlantaLifestyleCategory::Vehicle, TEXT("peachline_sedan"),
+		FText::FromString(TEXT("Peachline S4")), 12000);
+	SpawnVendor(ShopFront, EAtlantaLifestyleCategory::Clothing, TEXT("atlanta_heritage_jacket"),
+		FText::FromString(TEXT("Peach State jacket")), 350);
+	SpawnVendor(PlazaEdge, EAtlantaLifestyleCategory::Property, TEXT("downtown_studio_01"),
+		FText::FromString(TEXT("Downtown studio")), 40000);
 }
 
 void UAtlantaCitySubsystem::RegisterClock(AAtlantaWorldClock* InClock)

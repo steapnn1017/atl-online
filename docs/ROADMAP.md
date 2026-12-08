@@ -57,8 +57,17 @@ the server. This is a gameplay foundation, not a complete economy or security ce
 
 ## Phase 4: Lifestyle
 
-Buying and owning vehicles, the dealership, a clothing store, character customization,
-buying apartments with interiors, and the garage system.
+| Feature | State |
+| --- | --- |
+| Server-priced lifestyle offers and owner-only replicated vehicle/property/clothing IDs | Code written; session-only, not tested in Unreal |
+| Runtime kiosks for Peachline S4, Peach State jacket and downtown studio listing | Code written; interaction prompts and authoritative purchase; no catalog menu yet |
+| Driveable owned vehicles, test drive, customization, garage storage | Not implemented |
+| Clothing equip visuals, character customization menu and saved outfits | Not implemented |
+| Apartment ownership access, interior, storage and invitations | Not implemented |
+
+The purchase registry is deliberately separate from ambient traffic actors. Do not treat a
+vehicle purchase record as a driveable or persistent vehicle until Phase 4's remaining items pass
+the Windows multiplayer test plan.
 
 ## Phase 5: Online
 

@@ -6,6 +6,14 @@
 
 class UAtlantaInventoryComponent;
 
+UENUM(BlueprintType)
+enum class EAtlantaLifestyleCategory : uint8
+{
+	Vehicle,
+	Property,
+	Clothing
+};
+
 /**
  * Server-owned player economy state. Cash, bank balance, reputation and inventory are owner-only;
  * wanted level replicates to the session so law-enforcement systems can react later.
@@ -25,12 +33,16 @@ public:
 	bool WithdrawCash(int64 Amount);
 	void AddCriminalReputation(int32 Amount);
 	void RaiseWantedLevel(uint8 MinimumLevel);
+	bool PurchaseLifestyleItem(EAtlantaLifestyleCategory Category, FName ItemId, int64 Price);
 
 	int64 GetCash() const { return Cash; }
 	int64 GetBankBalance() const { return BankBalance; }
 	int32 GetCriminalReputation() const { return CriminalReputation; }
 	uint8 GetWantedLevel() const { return WantedLevel; }
 	UAtlantaInventoryComponent* GetInventory() const { return Inventory; }
+	const TArray<FName>& GetOwnedVehicleIds() const { return OwnedVehicleIds; }
+	const TArray<FName>& GetOwnedPropertyIds() const { return OwnedPropertyIds; }
+	const TArray<FName>& GetOwnedClothingIds() const { return OwnedClothingIds; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -53,6 +65,15 @@ private:
 
 	UPROPERTY(Replicated)
 	uint8 WantedLevel = 0;
+
+	UPROPERTY(Replicated)
+	TArray<FName> OwnedVehicleIds;
+
+	UPROPERTY(Replicated)
+	TArray<FName> OwnedPropertyIds;
+
+	UPROPERTY(Replicated)
+	TArray<FName> OwnedClothingIds;
 
 	FTimerHandle WantedDecayTimer;
 };

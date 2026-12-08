@@ -61,6 +61,7 @@ private:
 	void SpawnPlayerStarts(UWorld& TargetWorld) const;
 	void SpawnSkyRig(UWorld& TargetWorld);
 	void SpawnClock(UWorld& TargetWorld);
+	void SpawnLifestyleVendors(UWorld& TargetWorld) const;
 
 	FAtlantaCityLayout CityLayout;
 	FAtlantaMinimapData MinimapData;

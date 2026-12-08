@@ -27,6 +27,7 @@ For how the pieces fit together, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md
 | Building shapes | `AtlantaWorld/Private/Builders/` (one file per family: streets, buildings, store) |
 | Doors | `AAtlantaDoor` |
 | HUD layout and colours | `AtlantaUI/Private/Widgets/`, palette in `AtlantaHUDStyle.h` |
+| Server-priced lifestyle offers and owned item IDs | `AAtlantaLifestyleVendor`, `AAtlantaEconomyPlayerState` (`AtlantaEconomy`) |
 
 Project settings classes keep their defaults in C++ constructors. Put a value in
 `Config/DefaultGame.ini` only when it must differ from the default.
@@ -131,6 +132,8 @@ record the results in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] Doors: the prompt appears when facing one in range, E opens it away from you, and it closes on its own after about 6 s
 - [ ] `AtlantaHurtSelf 30` lowers health and the trail catches up. Below 30% the bar turns red
 - [ ] `AtlantaHurtSelf 200`: the death notice and countdown appear, then you respawn after 5 s
+- [ ] Lifestyle kiosks: each prompt shows the configured item and price; enough cash purchases it once, insufficient cash and duplicate purchases leave the balance unchanged
+- [ ] Two-player lifestyle test: purchase records are owner-only; a second client cannot change an offer price or claim another player's purchase
 - [ ] A fall from a parking deck roof damages you
 - [ ] The menu opens and closes with P or Start. Resume and *Quit to desktop* work. Movement is ignored while it is open
 - [ ] Gamepad: every action in the controls table works
