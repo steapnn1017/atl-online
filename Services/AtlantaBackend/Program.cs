@@ -85,7 +85,7 @@ internal static partial class Program
         });
 
         var profiles = app.MapGroup("/internal/v1/profiles").RequireRateLimiting("api");
-        profiles.MapGet("/{accountId}", async (string accountId, ProfileStore profileStore, ILogger<Program> logger, CancellationToken cancellationToken) =>
+        profiles.MapGet("/{accountId}", async (string accountId, ProfileStore profileStore, ILogger<ProfileStore> logger, CancellationToken cancellationToken) =>
         {
             if (!IsValidAccountId(accountId))
             {
@@ -105,7 +105,7 @@ internal static partial class Program
         });
 
         profiles.MapPut("/{accountId}", async (string accountId, SaveProfileRequest request, ProfileStore profileStore,
-            ILogger<Program> logger, CancellationToken cancellationToken) =>
+            ILogger<ProfileStore> logger, CancellationToken cancellationToken) =>
         {
             if (!IsValidAccountId(accountId) || request.ExpectedRevision < 0 || request.ExpectedRevision > long.MaxValue ||
                 Math.Truncate(request.ExpectedRevision) != request.ExpectedRevision || request.Profile is null || !IsValidProfile(request.Profile))
