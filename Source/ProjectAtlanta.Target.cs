@@ -9,7 +9,7 @@ public class ProjectAtlantaTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
 
-		// Listed explicitly so AtlantaUI (which no other module depends on) is always built.
-		ExtraModuleNames.AddRange(new string[] { "AtlantaGame", "AtlantaInteraction", "AtlantaWorld", "AtlantaUI" });
+		// Listed explicitly so AtlantaUI and AtlantaAmbient (which no other module depends on) are always built.
+		ExtraModuleNames.AddRange(new string[] { "AtlantaGame", "AtlantaInteraction", "AtlantaWorld", "AtlantaUI", "AtlantaAmbient", "AtlantaEconomy" });
 	}
 }

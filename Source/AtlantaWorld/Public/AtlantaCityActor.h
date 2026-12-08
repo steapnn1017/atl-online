@@ -70,6 +70,13 @@ public:
 
 	int32 GetInstanceCount() const { return TotalInstances; }
 
+	/**
+	 * The city's material for Surface, created on first use. Other actors (traffic, pedestrians)
+	 * share these instead of making their own, and night-reactive ones (headlights) follow the
+	 * day/night cycle with the rest of the city. Null where visuals are disabled.
+	 */
+	UMaterialInstanceDynamic* FindOrCreateSurfaceMaterial(EAtlantaSurface Surface);
+
 private:
 	void AddInstance(uint32 Key, const FTransform& InstanceTransform);
 	bool ShouldSkip(EAtlantaCollision Collision) const { return !bVisualsEnabled && Collision == EAtlantaCollision::None; }

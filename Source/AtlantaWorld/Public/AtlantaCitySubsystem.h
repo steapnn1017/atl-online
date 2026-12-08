@@ -36,6 +36,9 @@ public:
 	const FAtlantaCityLayout& GetLayout() const { return CityLayout; }
 	const FAtlantaMinimapData& GetMinimapData() const { return MinimapData; }
 
+	/** The generated city geometry; null until the city is built. */
+	AAtlantaCityActor* GetCityActor() const { return CityActor; }
+
 	/** Street and district for the HUD; empty when no city was generated. */
 	FAtlantaLocationInfo DescribeLocation(const FVector& WorldLocation) const;
 

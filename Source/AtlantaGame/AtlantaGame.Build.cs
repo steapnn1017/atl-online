@@ -16,7 +16,8 @@ public class AtlantaGame : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"DeveloperSettings",
-			"AtlantaInteraction"
+			"AtlantaInteraction",
+			"AtlantaEconomy"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]

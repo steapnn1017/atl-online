@@ -21,6 +21,7 @@ public class AtlantaUI : ModuleRules
 			"SlateCore",
 			"InputCore",
 			"AtlantaGame",
+			"AtlantaEconomy",
 			"AtlantaInteraction",
 			"AtlantaWorld"
 		});

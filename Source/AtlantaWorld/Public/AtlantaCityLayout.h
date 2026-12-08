@@ -76,6 +76,11 @@ struct ATLANTAWORLD_API FAtlantaCityLayout
 	float SidewalkWidth = 500.f;
 	float RoadWidth = 1400.f;
 	float CurbHeight = 15.f;
+	/** Zebra crossings: gap between the crossing street's curb line and the stripes, and their depth. */
+	float CrosswalkSetback = 60.f;
+	float CrosswalkDepth = 300.f;
+	/** Gap between a crosswalk and the stop line in front of it. */
+	float StopLineGap = 50.f;
 
 	/** Street names, west to east (Cols + 1 entries). */
 	TArray<FString> NorthSouthStreets;
@@ -88,6 +93,16 @@ struct ATLANTAWORLD_API FAtlantaCityLayout
 	/** Distance between neighbouring block centers. */
 	float GetPitch() const { return PlatformSize + RoadWidth; }
 	float GetHalfLot() const { return PlatformSize * 0.5f - SidewalkWidth; }
+
+	/** Distance from an intersection's center to the middle of each of its crosswalks. */
+	float GetCrosswalkDistance() const { return RoadWidth * 0.5f + CrosswalkSetback + CrosswalkDepth * 0.5f; }
+	/** Distance from an intersection's center to its stop lines, where traffic waits for green. */
+	float GetStopLineDistance() const { return RoadWidth * 0.5f + CrosswalkSetback + CrosswalkDepth + StopLineGap; }
+	/**
+	 * Offset of a lane's center from the street centerline. Every street has two lanes per
+	 * direction (Lane 0 next to the centre line, Lane 1 next to the curb); traffic keeps right.
+	 */
+	float GetLaneOffset(int32 Lane) const { return RoadWidth * (Lane == 0 ? 0.125f : 0.375f); }
 
 	FVector2D GetBlockCenter(int32 Row, int32 Col) const;
 	FBox2D GetPlatformRect(int32 Row, int32 Col) const;

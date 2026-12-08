@@ -16,5 +16,10 @@ public class AtlantaWorld : ModuleRules
 			"DeveloperSettings",
 			"AtlantaInteraction"
 		});
+
+		PrivateDependencyModuleNames.AddRange(new string[]
+		{
+			"AtlantaEconomy"
+		});
 	}
 }

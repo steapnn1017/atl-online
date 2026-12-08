@@ -1,5 +1,6 @@
 #include "Builders/AtlantaCityBuilder.h"
 
+#include "AtlantaRobberySite.h"
 #include "AtlantaWorldLog.h"
 #include "Engine/World.h"
 
@@ -140,6 +141,14 @@ void FAtlantaCityBuilder::BuildConvenienceStore(const FBox2D& Rect, const FStrin
 	AddFootprintBox(EAtlantaSurface::ShelfWhite, Area(2090.0, 690.0, 2190.0, 1460.0), FloorZ + 100.0, FloorZ + 104.0, EAtlantaCollision::Prop);
 	City.AddBox(EAtlantaSurface::MetalDark, FVector(Spot(2150.0, 1250.0), FloorZ + 111.5), FVector(40.0, 45.0, 15.0), EAtlantaCollision::None);
 	City.AddBox(EAtlantaSurface::MetalDark, FVector(Spot(2165.0, 1250.0), FloorZ + 140.0), FVector(4.0, 34.0, 26.0), EAtlantaCollision::None);
+
+	// This replicated interaction site is spawned only by the authority. Its reward and cooldown
+	// are resolved on the server, while the generated counter remains deterministic city geometry.
+	if (bSpawnGameplayActors)
+	{
+		const FTransform RobberyTransform(FRotator::ZeroRotator, FVector(Spot(2150.0, 1260.0), FloorZ + 110.0));
+		World.SpawnActor<AAtlantaRobberySite>(AAtlantaRobberySite::StaticClass(), RobberyTransform);
+	}
 
 	AddFootprintBox(EAtlantaSurface::ShelfWhite, Area(2055.0, 760.0, 2100.0, 1000.0), FloorZ, FloorZ + 95.0, EAtlantaCollision::Prop);
 	for (double CandyV = 770.0; CandyV < 995.0; CandyV += 18.0)

@@ -39,6 +39,8 @@ private:
 	FText GaitText;
 	FText PromptText;
 	FText RespawnText;
+	FText CashText;
+	FText WantedText;
 
 	float HealthFraction = 1.f;
 	/** Lags behind health after damage, showing how much was just lost. */

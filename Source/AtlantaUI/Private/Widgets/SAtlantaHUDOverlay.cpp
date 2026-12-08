@@ -1,6 +1,7 @@
 #include "Widgets/SAtlantaHUDOverlay.h"
 
 #include "AtlantaCitySubsystem.h"
+#include "AtlantaEconomyPlayerState.h"
 #include "AtlantaHUDStyle.h"
 #include "AtlantaInteractableComponent.h"
 #include "AtlantaInteractorComponent.h"
@@ -130,6 +131,39 @@ void SAtlantaHUDOverlay::Construct(const FArguments& InArgs)
 					.Text_Lambda([this] { return RespawnText; })
 					.Font(AtlantaHUDStyle::Font("Regular", 15.f))
 					.ColorAndOpacity(AtlantaHUDStyle::Muted)
+				]
+			]
+		]
+
+		// Compact economy and wanted strip, aligned away from the location/minimap cluster.
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Top)
+		.Padding(32.f)
+		[
+			SNew(SBorder)
+			.BorderImage(AtlantaHUDStyle::PanelBrush())
+			.Padding(FMargin(14.f, 9.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this] { return CashText; })
+					.Font(AtlantaHUDStyle::Font("Mono", 15.f))
+					.ColorAndOpacity(AtlantaHUDStyle::Bone)
+				]
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.Padding(14.f, 0.f, 0.f, 0.f)
+				.VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this] { return WantedText; })
+					.Font(AtlantaHUDStyle::Font("Mono", 15.f))
+					.ColorAndOpacity(AtlantaHUDStyle::Bone)
 				]
 			]
 		]
@@ -295,6 +329,17 @@ void SAtlantaHUDOverlay::ReadGameState()
 	{
 		bPromptVisible = false;
 		return;
+	}
+	if (const AAtlantaEconomyPlayerState* Economy = Controller ? Cast<AAtlantaEconomyPlayerState>(Controller->PlayerState) : nullptr)
+	{
+		CashText = FText::FromString(FString::Printf(TEXT("$%lld"), Economy->GetCash()));
+		const uint8 WantedStars = FMath::Min<uint8>(Economy->GetWantedLevel(), 5);
+		FString WantedString;
+		for (uint8 StarIndex = 0; StarIndex < 5; ++StarIndex)
+		{
+			WantedString.AppendChar(StarIndex < WantedStars ? TCHAR(0x2605) : TCHAR(0x2606));
+		}
+		WantedText = FText::FromString(WantedString);
 	}
 
 	const UAtlantaHealthComponent* Health = PlayerCharacter->GetHealthComponent();

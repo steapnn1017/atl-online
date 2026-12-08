@@ -287,6 +287,38 @@ UMaterialInstanceDynamic* AAtlantaCityActor::GetSurfaceMaterial(EAtlantaSurface 
 	return SurfaceMaterials.IsValidIndex(Index) ? SurfaceMaterials[Index].Get() : nullptr;
 }
 
+UMaterialInstanceDynamic* AAtlantaCityActor::FindOrCreateSurfaceMaterial(EAtlantaSurface Surface)
+{
+	const int32 Index = static_cast<int32>(Surface);
+	if (!bVisualsEnabled || Index < 0 || Index >= static_cast<int32>(EAtlantaSurface::Count))
+	{
+		return nullptr;
+	}
+
+	if (SurfaceMaterials.Num() < static_cast<int32>(EAtlantaSurface::Count))
+	{
+		SurfaceMaterials.SetNum(static_cast<int32>(EAtlantaSurface::Count));
+	}
+
+	TObjectPtr<UMaterialInstanceDynamic>& SurfaceInstance = SurfaceMaterials[Index];
+	if (!SurfaceInstance)
+	{
+		UMaterialInterface* BaseMaterial = AtlantaSurfaces::LoadBaseMaterial();
+		if (!BaseMaterial)
+		{
+			return nullptr;
+		}
+		SurfaceInstance = AtlantaSurfaces::CreateMaterial(BaseMaterial, this, Surface);
+
+		// The night blend is only re-applied when the time of day moves, so catch up now.
+		if (AppliedNightAmount >= 0.f && AtlantaSurfaces::GetLook(Surface).ReactsToNight())
+		{
+			AtlantaSurfaces::ApplyNight(SurfaceInstance.Get(), Surface, AppliedNightAmount);
+		}
+	}
+	return SurfaceInstance.Get();
+}
+
 void AAtlantaCityActor::ApplyNightAmount(float NightAmount)
 {
 	if (AppliedNightAmount >= 0.f && FMath::Abs(NightAmount - AppliedNightAmount) < 0.005f)

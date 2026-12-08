@@ -5,9 +5,6 @@ namespace
 	/** Markings sit 1 cm proud of the road so they never z-fight with it. */
 	constexpr double MarkingHeight = 1.0;
 	constexpr double LineWidth = 12.0;
-	/** Zebra crossing: depth along the road and gap to the intersection box. */
-	constexpr double CrosswalkDepth = 300.0;
-	constexpr double CrosswalkSetback = 60.0;
 	constexpr double StopLineWidth = 30.0;
 	/** Signal poles stand on the sidewalk this far from the curb. */
 	constexpr double SignalPoleInset = 60.0;
@@ -70,7 +67,7 @@ void FAtlantaCityBuilder::BuildMarkings()
 	}
 
 	// Zebra crossings on all four legs of every playable intersection.
-	const double CrosswalkOffset = HalfRoad + CrosswalkSetback + CrosswalkDepth * 0.5;
+	const double CrosswalkOffset = Layout.GetCrosswalkDistance();
 	for (int32 NSIndex = 0; NSIndex <= Layout.Cols; ++NSIndex)
 	{
 		for (int32 EWIndex = 0; EWIndex <= Layout.Rows; ++EWIndex)
@@ -88,7 +85,7 @@ void FAtlantaCityBuilder::BuildSegmentMarkings(const FVector2D& From, const FVec
 {
 	const FVector2D Delta = To - From;
 	const double SegmentLength = Delta.Size();
-	const double Trim = CrosswalkSetback + CrosswalkDepth + 100.0;
+	const double Trim = Layout.CrosswalkSetback + Layout.CrosswalkDepth + 100.0;
 	if (SegmentLength <= 2.0 * Trim)
 	{
 		return;
@@ -124,7 +121,7 @@ void FAtlantaCityBuilder::BuildSegmentMarkings(const FVector2D& From, const FVec
 
 	// Stop lines across the approach lanes at both ends (right-hand traffic).
 	const double HalfRoad = Layout.RoadWidth * 0.5;
-	const double StopOffset = CrosswalkSetback + CrosswalkDepth + 50.0;
+	const double StopOffset = Layout.GetStopLineDistance() - HalfRoad;
 	AddStripe(EAtlantaSurface::LaneWhite, To - Direction * StopOffset + Across * (HalfRoad * 0.5), StopLineWidth, HalfRoad - 40.0);
 	AddStripe(EAtlantaSurface::LaneWhite, From + Direction * StopOffset - Across * (HalfRoad * 0.5), StopLineWidth, HalfRoad - 40.0);
 }
@@ -140,7 +137,7 @@ void FAtlantaCityBuilder::BuildCrosswalk(const FVector2D& Center, const FVector2
 	for (int32 Index = 0; Index < Bars; ++Index)
 	{
 		const FVector2D BarCenter = Center + Across * ((Index - (Bars - 1) * 0.5) * BarPitch);
-		const FVector BarSize(bRoadAlongX ? CrosswalkDepth : BarWidth, bRoadAlongX ? BarWidth : CrosswalkDepth, MarkingHeight);
+		const FVector BarSize(bRoadAlongX ? Layout.CrosswalkDepth : BarWidth, bRoadAlongX ? BarWidth : Layout.CrosswalkDepth, MarkingHeight);
 		City.AddBox(EAtlantaSurface::LaneWhite, FVector(BarCenter, MarkingHeight * 0.5), BarSize, EAtlantaCollision::None);
 	}
 }

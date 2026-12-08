@@ -3,7 +3,7 @@
 Each phase ends with a working, testable Windows build. A phase is finished only when its
 build has been compiled, launched and checked against its exit criteria. Writing the code is not enough.
 
-## Phase 1: Project foundation (in progress)
+## Phase 1: Project foundation (code complete; Windows verification open)
 
 | Item | State |
 | --- | --- |
@@ -28,20 +28,32 @@ build has been compiled, launched and checked against its exit criteria. Writing
 
 **Exit criteria:** a downloaded release zip starts, the city appears, and every row of the manual checklist passes.
 
-## Phase 2: Playable city
+## Phase 2: Playable city (code written; Windows verification open)
 
 The first explorable district at full scale: roads and buildings, traffic, pedestrians, a day/night
 cycle, enterable buildings and basic environment interactions.
 
-Key decision up front: move from the runtime-generated district to authored World Partition maps
-(see R3). Traffic and pedestrians need ZoneGraph or Mass, or a lighter custom spline system. Evaluate both
-against the replication budget before choosing.
+Current branch includes an expanded generated Downtown, a day/night cycle, traffic signal state,
+an enterable diner with light switches, and ambient traffic/pedestrian actors. These changes have
+not been compiled or run in Unreal. Before expanding the map, move from runtime generation to
+authored World Partition maps (see R3). Evaluate ZoneGraph/Mass against the current ambient system
+and the replication budget before committing to a city-scale approach.
 
-## Phase 3: Core gameplay
+## Phase 3: Core gameplay (in progress)
 
-A robbery framework, then convenience store and gas station robberies, inventory, cash and banking,
-the wanted system, police AI and basic vehicle theft. All of it is server-authoritative from the start,
-and the economy has its own module.
+| Feature | State |
+| --- | --- |
+| AtlantaEconomy module; replicated owner-only cash, bank balance, reputation and inventory | Code written; no persistence; not tested in Unreal |
+| Wanted level replicated for the session, with timed decay | Code written; no police response yet |
+| Modular robbery-site actor with server-side progress, presence check, payout and cooldown | Code written; first used at Peach State Mart register |
+| Cash and wanted display in the Slate HUD | Code written; not tested in Unreal |
+| Banking interactions/UI | Not implemented (server transaction methods only) |
+| Gas station robbery | Not implemented |
+| Police AI / dispatch / arrest | Not implemented |
+| Basic vehicle theft | Not implemented |
+
+All server-side economy mutations reject client-side calls and the robbery reward is selected on
+the server. This is a gameplay foundation, not a complete economy or security certification.
 
 ## Phase 4: Lifestyle
 
@@ -68,7 +80,7 @@ performance, bug fixing, a security review, save and load testing, and release p
 
 | # | Risk | Impact | Mitigation |
 | --- | --- | --- | --- |
-| R1 | **The Phase 1 code has never been compiled.** Some APIs may differ in UE 5.8: `SetCrouchedHalfHeight`, `UEnhancedInputLocalPlayerSubsystem::HasMappingContext`, `UInputMappingContext::MapKey` and modifier setup, `FSlateRoundedBoxBrush` constructors, `FScale2f` render transforms, the `Mono` typeface in the default engine font | Compile errors at the first build | Fix at the first Windows compile. The failing calls are isolated and each has a direct replacement. CI compile on every tag |
+| R1 | **No project C++ has been compiled in Unreal yet.** Some APIs may differ in UE 5.8: `SetCrouchedHalfHeight`, `UEnhancedInputLocalPlayerSubsystem::HasMappingContext`, `UInputMappingContext::MapKey` and modifier setup, Slate brushes/transforms, and the `Mono` typeface | Compile errors at the first build | Compile on Windows with UE 5.8, fix API differences, then keep the self-hosted Windows build workflow enabled |
 | R2 | The city is spawned at runtime and marked net-addressable (`bNetStartup`, fixed names), so characters can use it as a movement base. This is a less common pattern than map-placed actors | Clients standing on generated geometry could be corrected or jitter | Test early (Phase 1 item 4). Fall back to a cooked map holding the same geometry |
 | R3 | Runtime generation does not scale to a full city: no World Partition streaming, no HLOD, no artist placement | Memory, draw calls, iteration speed in Phase 2 | Generate the blockout into authored World Partition maps in Phase 2. Keep `FAtlantaCityLayout` as data for the minimap and street names |
 | R4 | The dedicated server needs a source-built engine | Phase 5 server builds, CI time | Keep the runner on a source engine from Phase 5. Launcher engines are fine until then |

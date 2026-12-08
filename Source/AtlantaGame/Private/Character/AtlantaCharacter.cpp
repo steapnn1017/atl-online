@@ -2,12 +2,11 @@
 
 #include "AtlantaGameLog.h"
 #include "AtlantaGameMode.h"
-#include "AtlantaGameSettings.h"
 #include "AtlantaInteractorComponent.h"
 #include "AtlantaPlayerController.h"
 #include "AtlantaSurfaces.h"
-#include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
+#include "Character/AtlantaCharacterAppearance.h"
 #include "Character/AtlantaCharacterMovementComponent.h"
 #include "Character/AtlantaHealthComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -15,7 +14,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/LocalPlayer.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -127,40 +125,19 @@ bool AAtlantaCharacter::IsDead() const
 
 void AAtlantaCharacter::ApplyAppearance()
 {
-	const UAtlantaGameSettings* Settings = GetDefault<UAtlantaGameSettings>();
-
-	USkeletalMesh* BodyMesh = nullptr;
-	for (const FSoftObjectPath& MeshPath : Settings->CharacterMeshes)
+	if (AtlantaCharacterAppearance::TryApplyMannequin(GetMesh()))
 	{
-		BodyMesh = LoadObject<USkeletalMesh>(nullptr, *MeshPath.ToString(), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (BodyMesh)
-		{
-			break;
-		}
-	}
-
-	if (!BodyMesh)
-	{
-		bUsingFallbackBody = true;
-		static bool bReportedFallback = false;
-		if (!bReportedFallback)
-		{
-			bReportedFallback = true;
-			UE_LOG(LogAtlantaGame, Log, TEXT("No character mesh from the Atlanta Game settings is installed; players use the primitive body. See BUILD.md."));
-		}
+		FallbackBody->SetVisibility(false, true);
 		return;
 	}
 
-	GetMesh()->SetSkeletalMeshAsset(BodyMesh);
-	for (const FSoftClassPath& AnimPath : Settings->CharacterAnimClasses)
+	bUsingFallbackBody = true;
+	static bool bReportedFallback = false;
+	if (!bReportedFallback)
 	{
-		if (UClass* AnimClass = LoadClass<UAnimInstance>(nullptr, *AnimPath.ToString(), nullptr, LOAD_NoWarn | LOAD_Quiet))
-		{
-			GetMesh()->SetAnimInstanceClass(AnimClass);
-			break;
-		}
+		bReportedFallback = true;
+		UE_LOG(LogAtlantaGame, Log, TEXT("No character mesh from the Atlanta Game settings is installed; players use the primitive body. See BUILD.md."));
 	}
-	FallbackBody->SetVisibility(false, true);
 }
 
 void AAtlantaCharacter::ApplyFallbackMaterials()

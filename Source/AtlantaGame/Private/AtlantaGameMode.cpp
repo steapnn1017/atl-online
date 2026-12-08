@@ -1,5 +1,6 @@
 #include "AtlantaGameMode.h"
 
+#include "AtlantaEconomyPlayerState.h"
 #include "AtlantaCitySubsystem.h"
 #include "AtlantaGameLog.h"
 #include "AtlantaGameSettings.h"
@@ -14,6 +15,7 @@ AAtlantaGameMode::AAtlantaGameMode()
 {
 	DefaultPawnClass = AAtlantaCharacter::StaticClass();
 	PlayerControllerClass = AAtlantaPlayerController::StaticClass();
+	PlayerStateClass = AAtlantaEconomyPlayerState::StaticClass();
 }
 
 void AAtlantaGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

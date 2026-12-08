@@ -3,7 +3,7 @@
 A multiplayer open-world crime sandbox for Windows, set in a fictionalized Atlanta.
 Unreal Engine 5.8 and C++, with a server-authoritative design from the first line of code.
 
-## Status: Phase 1, project foundation
+## Status: Phase 3 in progress
 
 | Area | State |
 | --- | --- |
@@ -12,12 +12,16 @@ Unreal Engine 5.8 and C++, with a server-authoritative design from the first lin
 | Health, fall damage, death and respawn | Written, server-authoritative |
 | Downtown district: 3×3 blocks generated at runtime | Written |
 | Interaction framework, with doors as the first interactable | Written, validated on the server |
-| HUD: location, minimap, health, gait, interaction prompt, pause menu | Written (Slate) |
+| Phase 2 city: larger Downtown, day/night cycle, traffic signals, diner, ambient actors | Code written; Windows build and multiplayer behavior not verified |
+| Phase 3: replicated cash, bank balance, wanted level, reputation and inventory foundation | Code written; not persistent between sessions |
+| Phase 3: convenience-store register robbery | Server-timed, server payout and cooldown; not yet tested in Unreal |
+| HUD: location, minimap, health, gait, interaction prompt, cash, wanted level, pause menu | Written (Slate) |
 | Windows packaging script, CI validation and release workflows | Written |
 | **Compiled and launched on Windows** | **Not yet.** The code was written on a machine without Unreal Engine. The first Windows build is the open Phase 1 item. See [docs/ROADMAP.md](docs/ROADMAP.md). |
 
 Multiplayer code paths exist (replication, prediction, server RPCs) but **have not been tested**.
-Nothing in this repository claims otherwise.
+Banking has server-side deposit/withdraw methods but no usable ATM interface yet. There is no
+police AI, gas-station robbery, vehicle theft or persistence yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start (Windows)
 
@@ -54,6 +58,8 @@ Source/
   AtlantaWorld/             City layout, runtime city generation, doors, sky and lighting
   AtlantaGame/              Game mode, player controller, character, movement, health, input
   AtlantaUI/                HUD and pause menu (Slate)
+  AtlantaEconomy/           Server-owned cash, wanted, reputation, inventory and robbery site
+  AtlantaAmbient/           Ambient traffic and pedestrian actors (Phase 2 work in progress)
 Tools/
   build-windows.ps1         Compile or package for Win64 (used locally and by CI)
   validate_repo.py          Repository checks that need no engine (used by CI)
