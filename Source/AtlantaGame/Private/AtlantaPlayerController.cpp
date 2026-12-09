@@ -10,6 +10,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Input/AtlantaInputSubsystem.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Vehicle/AtlantaDrivableVehicle.h"
 
 void AAtlantaPlayerController::SetupInputComponent()
 {
@@ -25,6 +26,24 @@ void AAtlantaPlayerController::SetupInputComponent()
 
 	InputSubsystem->ApplyDefaultMappings();
 	EnhancedInput->BindAction(InputSubsystem->GetMenuAction(), ETriggerEvent::Started, this, &AAtlantaPlayerController::ToggleMenu);
+}
+
+void AAtlantaPlayerController::PawnLeavingGame()
+{
+	AAtlantaDrivableVehicle* DrivenVehicle = GetPawn<AAtlantaDrivableVehicle>();
+	if (!DrivenVehicle)
+	{
+		Super::PawnLeavingGame();
+		return;
+	}
+
+	// The base class would destroy the pawn, which here is the car; keep the car and remove the driver.
+	AAtlantaCharacter* LeftCharacter = DrivenVehicle->RemoveDriverForLogout();
+	UnPossess();
+	if (LeftCharacter)
+	{
+		LeftCharacter->Destroy();
+	}
 }
 
 void AAtlantaPlayerController::ToggleMenu()
@@ -45,6 +64,10 @@ void AAtlantaPlayerController::SetMenuOpen(bool bOpen)
 		if (AAtlantaCharacter* AtlantaCharacter = GetPawn<AAtlantaCharacter>())
 		{
 			AtlantaCharacter->ReleaseHeldActions();
+		}
+		else if (AAtlantaDrivableVehicle* DrivenVehicle = GetPawn<AAtlantaDrivableVehicle>())
+		{
+			DrivenVehicle->ReleaseHeldInput();
 		}
 
 		// Game and UI: the menu key still reaches Enhanced Input, so the same key closes the menu.

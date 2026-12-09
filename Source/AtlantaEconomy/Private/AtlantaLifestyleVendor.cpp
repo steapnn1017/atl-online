@@ -11,6 +11,8 @@
 
 #define LOCTEXT_NAMESPACE "AtlantaLifestyleVendor"
 
+FAtlantaVehicleDeliveryRequested AAtlantaLifestyleVendor::OnVehicleDeliveryRequested;
+
 AAtlantaLifestyleVendor::AAtlantaLifestyleVendor()
 {
 	bReplicates = true;
@@ -85,9 +87,18 @@ void AAtlantaLifestyleVendor::HandleInteracted(UAtlantaInteractableComponent*, A
 		return;
 	}
 
-	if (!EconomyState->PurchaseLifestyleItem(OfferCategory, OfferItemId, OfferPrice))
+	// Owners collect their vehicle again for free; everyone else pays the server price.
+	const bool bVehicleOffer = OfferCategory == EAtlantaLifestyleCategory::Vehicle;
+	const bool bCollectOwnedVehicle = bVehicleOffer && EconomyState->IsEconomyReady() && EconomyState->GetOwnedVehicleIds().Contains(OfferItemId);
+	if (!bCollectOwnedVehicle && !EconomyState->PurchaseLifestyleItem(OfferCategory, OfferItemId, OfferPrice))
 	{
 		UE_LOG(LogAtlantaEconomy, Verbose, TEXT("Lifestyle purchase rejected: item=%s player=%s"), *OfferItemId.ToString(), *EconomyState->GetPlayerName());
+		return;
+	}
+
+	if (bVehicleOffer)
+	{
+		OnVehicleDeliveryRequested.Broadcast(InstigatorPawn, OfferItemId, OfferDisplayName);
 	}
 }
 
@@ -121,7 +132,11 @@ void AAtlantaLifestyleVendor::RefreshOffer()
 	}
 
 	DisplayText->SetText(FText::Format(LOCTEXT("VendorSign", "{0}\n${1}"), CategoryLabel, FText::AsNumber(OfferPrice)));
-	Interactable->SetPromptText(FText::Format(LOCTEXT("BuyOffer", "Buy {0} — ${1}"), OfferDisplayName, FText::AsNumber(OfferPrice)));
+	// One prompt for everyone (it is not per player): vehicle owners get theirs delivered instead of paying again.
+	const FText Prompt = OfferCategory == EAtlantaLifestyleCategory::Vehicle
+		? FText::Format(LOCTEXT("BuyVehicleOffer", "Buy {0} — ${1} (owners: collect)"), OfferDisplayName, FText::AsNumber(OfferPrice))
+		: FText::Format(LOCTEXT("BuyOffer", "Buy {0} — ${1}"), OfferDisplayName, FText::AsNumber(OfferPrice));
+	Interactable->SetPromptText(Prompt);
 }
 
 #undef LOCTEXT_NAMESPACE

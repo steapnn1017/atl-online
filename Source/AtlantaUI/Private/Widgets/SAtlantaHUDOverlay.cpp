@@ -14,6 +14,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "Rendering/DrawElements.h"
+#include "Vehicle/AtlantaDrivableVehicle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SAtlantaMinimap.h"
@@ -373,7 +374,10 @@ void SAtlantaHUDOverlay::Tick(const FGeometry& AllottedGeometry, const double In
 void SAtlantaHUDOverlay::ReadGameState()
 {
 	APlayerController* Controller = OwningPlayer.Get();
-	AAtlantaCharacter* PlayerCharacter = Controller ? Cast<AAtlantaCharacter>(Controller->GetPawn()) : nullptr;
+	APawn* ControlledPawn = Controller ? Controller->GetPawn() : nullptr;
+	// While driving, health and the rest still come from the (hidden) character in the driver's seat.
+	const AAtlantaDrivableVehicle* DrivenVehicle = Cast<AAtlantaDrivableVehicle>(ControlledPawn);
+	AAtlantaCharacter* PlayerCharacter = DrivenVehicle ? DrivenVehicle->GetDriver() : Cast<AAtlantaCharacter>(ControlledPawn);
 	if (!PlayerCharacter)
 	{
 		bPromptVisible = false;
@@ -454,13 +458,22 @@ void SAtlantaHUDOverlay::ReadGameState()
 	TrailFraction = FMath::Max(TrailFraction, HealthFraction);
 
 	bDead = Health->IsDead();
-	GaitText = DescribeGait(PlayerCharacter->GetAtlantaMovement()->GetGait());
+	if (DrivenVehicle)
+	{
+		// The gait chip doubles as the speedometer.
+		const int32 SpeedKmh = FMath::RoundToInt(FMath::Abs(DrivenVehicle->GetSpeedKmh()));
+		GaitText = FText::Format(LOCTEXT("SpeedKmh", "{0} KM/H"), FText::AsNumber(SpeedKmh));
+	}
+	else
+	{
+		GaitText = DescribeGait(PlayerCharacter->GetAtlantaMovement()->GetGait());
+	}
 
 	if (const UAtlantaCitySubsystem* City = UAtlantaCitySubsystem::Get(Controller))
 	{
 		if (City->IsCityBuilt())
 		{
-			const FAtlantaLocationInfo Location = City->DescribeLocation(PlayerCharacter->GetActorLocation());
+			const FAtlantaLocationInfo Location = City->DescribeLocation(ControlledPawn->GetActorLocation());
 			StreetText = Location.Street;
 			DistrictText = Location.District;
 		}
@@ -476,11 +489,20 @@ void SAtlantaHUDOverlay::ReadGameState()
 
 	const AAtlantaPlayerController* AtlantaController = Cast<AAtlantaPlayerController>(Controller);
 	const bool bMenuOpen = AtlantaController && AtlantaController->IsMenuOpen();
-	const UAtlantaInteractableComponent* Focused = PlayerCharacter->GetInteractor()->GetFocusedInteractable();
-	bPromptVisible = Focused && Focused->IsInteractionEnabled() && !bDead && !bMenuOpen;
-	if (bPromptVisible)
+	if (DrivenVehicle)
 	{
-		PromptText = Focused->GetPromptText();
+		// E gets out of the car, but only once it has nearly stopped.
+		bPromptVisible = DrivenVehicle->IsSlowEnoughToExit() && !bDead && !bMenuOpen;
+		PromptText = LOCTEXT("ExitVehicle", "Get out");
+	}
+	else
+	{
+		const UAtlantaInteractableComponent* Focused = PlayerCharacter->GetInteractor()->GetFocusedInteractable();
+		bPromptVisible = Focused && Focused->IsInteractionEnabled() && !bDead && !bMenuOpen;
+		if (bPromptVisible)
+		{
+			PromptText = Focused->GetPromptText();
+		}
 	}
 
 	if (bDead)

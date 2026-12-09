@@ -44,6 +44,9 @@ public:
 protected:
 	virtual void SetupInputComponent() override;
 
+	/** A player who leaves while driving: the car stays parked and the hidden character is removed. */
+	virtual void PawnLeavingGame() override;
+
 private:
 	UFUNCTION(Server, Reliable)
 	void ServerHurtSelf(float Amount);

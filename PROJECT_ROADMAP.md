@@ -13,7 +13,7 @@ States: **Done** (verified on Windows), **In progress**, **Next**, **Planned**.
 | 3 | Visual direction and asset pipeline | Next | Content folder structure under Git LFS, licensed asset sources chosen, master materials (brick, concrete, glass, metal, wood, asphalt), replacing the single surface material |
 | 4 | Downtown upgrade | Planned | Modular facades and entrances, real street props, lighting pass, decision on World Partition (bake the generator into an authored map) |
 | 5 | Player character and animation | Planned | Realistic male/female skeletal meshes, Animation Blueprint, modular clothing, saved appearance |
-| 6 | Vehicles and driving | Planned | Chaos Vehicles arcade handling, enter/exit, ownership tied to the existing lifestyle purchases, garage |
+| 6 | Vehicles and driving | In progress | Done in code (not compiled): own arcade model, enter/exit, kiosk ownership and delivery, loaners, speedometer. Left: tuning in Play, real car meshes (milestone 3), garage, damage, audio |
 | 7 | Interaction | Planned | Extends the existing `AtlantaInteraction` framework: shops, ATMs, NPCs, properties |
 | 8 | Economy and inventory | Planned | Bank/ATM UI, transaction IDs and history, item definitions as data assets, inventory UI |
 | 9 | Jobs and activities | Planned | Data-driven mission framework (objectives, checkpoints, rewards, cooldowns); the criminal contract becomes its first user |

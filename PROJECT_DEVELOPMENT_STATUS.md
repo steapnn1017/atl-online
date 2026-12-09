@@ -116,10 +116,22 @@ with `docker compose up` (`compose.yaml`, `.env.example`).
 | Pause menu | Written | |
 | Main menu, login, settings, map, inventory, vehicle and property screens | Missing | |
 
-### Vehicles, jobs, housing, audio, Steam
+### Vehicles
 
-All **Missing**: no drivable vehicle, no jobs or mission framework beyond the single contract, no
-property ownership beyond an ID, no audio at all, no Steam integration.
+| Part | State | Notes |
+| --- | --- | --- |
+| Drivable car `AAtlantaDrivableVehicle` (`Source/AtlantaGame/.../Vehicle/`) | Written | Arcade model (throttle, brake, reverse, bicycle steering, tyre grip, handbrake slide), swept collision with sliding, ground following over kerbs, chase camera. Primitive sedan body. No Chaos Vehicles, no damage, no audio, no lights switching |
+| Enter / exit | Written | E at the driver's door (server: hide, attach, possess); E inside below ~15 km/h gets out beside the car (free spot checked) |
+| Networking | Written | Driver's machine simulates and sends its pose at 20 Hz; the server checks top speed, distance per elapsed time and static walls, corrects otherwise; others interpolate. A listen host sees a remote driver's car step at 20 Hz (no smoothing on the host yet) |
+| Ownership | Written | Car kiosk (block 0,3) charges once on the server; owners collect again for free; one delivered car per player in the parking aisle. Only the owner may drive it. Owned IDs persist with the profile; the parked car's position does not |
+| Loaner cars | Written | Two cars anyone may drive, parked in the same aisle at start |
+| HUD | Written | The gait chip shows km/h while driving; "Get out" prompt when slow enough |
+| Player leaves while driving | Written | Car stays parked, the hidden character is removed |
+
+### Jobs, housing, audio, Steam
+
+All **Missing**: no jobs or mission framework beyond the single contract, no property ownership
+beyond an ID, no audio at all, no Steam integration.
 
 ### Assets and art direction
 
@@ -149,6 +161,14 @@ largest gap between the current state and the vision, and it cannot be closed wi
   so the district had no traffic or pedestrians.
 
 Static checks: `python3 Tools/validate_repo.py` passes (6 modules, 0 errors). Not compiled.
+
+## 6b. Milestone 6 (vehicles), first pass
+
+See the Vehicles table in section 4. New files: `AtlantaDrivableVehicle.h/.cpp`,
+`AtlantaVehicleSubsystem.h/.cpp`. Changed: `AAtlantaLifestyleVendor` (static
+`OnVehicleDeliveryRequested` delegate, free collection for owners), `AAtlantaPlayerController`
+(`PawnLeavingGame`, menu releases car input), `SAtlantaHUDOverlay` (speed, exit prompt).
+Not compiled, not played. Handling values are first guesses and will need tuning in Play.
 
 ## 7. Next steps
 
