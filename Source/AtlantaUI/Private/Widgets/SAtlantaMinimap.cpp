@@ -80,7 +80,9 @@ int32 SAtlantaMinimap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	Edge.Add(ToMap(FVector2D(Bounds.Max.X, Bounds.Max.Y)));
 	Edge.Add(ToMap(FVector2D(Bounds.Min.X, Bounds.Max.Y)));
 	Edge.Add(ToMap(FVector2D(Bounds.Min.X, Bounds.Min.Y)));
-	Edge.Add(Edge[0]);
+	// Copy first: Add() may reallocate the array while holding a reference into it.
+	const FVector2f EdgeStart = Edge[0];
+	Edge.Add(EdgeStart);
 	FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 3, AllottedGeometry.ToPaintGeometry(), Edge,
 		ESlateDrawEffect::None, AtlantaHUDStyle::Muted.CopyWithNewOpacity(0.7f) * Tint, true, 1.5f);
 
@@ -97,7 +99,8 @@ int32 SAtlantaMinimap::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	Arrow.Add(Rotated(6.f, 7.f));
 	Arrow.Add(Rotated(0.f, 3.f));
 	Arrow.Add(Rotated(-6.f, 7.f));
-	Arrow.Add(Arrow[0]);
+	const FVector2f ArrowStart = Arrow[0];
+	Arrow.Add(ArrowStart);
 	FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 4, AllottedGeometry.ToPaintGeometry(), Arrow,
 		ESlateDrawEffect::None, AtlantaHUDStyle::Bone * Tint, true, 2.f);
 
